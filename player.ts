@@ -18,9 +18,10 @@ class Player{
     immune_timer: number=0;
     element: Elem;
     box: number;
-    key: boolean;
+//    key: boolean;
     attack_timer: number=0;
     dash_timer: number=0;
+    contact_timer: number=0;
 
 
     constructor(ele: Elem, id: number, x: number, y: number){
@@ -34,7 +35,7 @@ class Player{
         this.immune= true;
         this.immune_timer= Date.now()+1000;
         this.box= -1;
-        this.key= true;
+ //       this.key= true;
     }
     add_life(){
         if (this.lives<5){
@@ -176,14 +177,6 @@ export class Game{
     pause_game(){
         this.state= 'paused'
     }
-    delete_players() {
-        for (const player of this.players) {
-            if (player.lives <= 0) {
-                this.players= this.players.filter(player => (player.lives>0));
-                
-            }
-        }
-    }
     check_game_over(){
         if (this.players.length ==1){
             this.winner= this.players[0];
@@ -191,22 +184,26 @@ export class Game{
         }
 
     }
-    checkCollision(a: Player | Box, b: Player | Box): boolean {
-        const h1 = a.get_hitbox();
-        const h2 = b.get_hitbox();
-
+    checkHitboxCollision(a: Hitbox, b: Hitbox): boolean {
         return (
-            h1.left < h2.right &&
-            h1.right > h2.left &&
-            h1.top < h2.bottom &&
-            h1.bottom > h2.top
+            a.left < b.right &&
+            a.right > b.left &&
+            a.top < b.bottom &&
+            a.bottom > b.top
         );
     }
+    checkCollision(a: Player | Box, b: Player | Box): boolean {
+        return this.checkHitboxCollision(a.get_hitbox(), b.get_hitbox());
+    }
+
     resolveTouch(p1: Player, p2: Player){ 
         if (p1.element===p2.element){
             return;
         }
-        else if ( (p1.element=== 'paper' && p2.element=== 'rock')
+        p1.contact_timer = Date.now() + 1000;
+        p2.contact_timer = Date.now() +1000;
+
+        if ( (p1.element=== 'paper' && p2.element=== 'rock')
             || (p1.element=== 'rock' && p2.element === 'scissors')
         || (p1.element=== 'scissors' && p2.element=== 'paper') ){
             p2.lose_life();
@@ -219,32 +216,25 @@ export class Game{
         const range = p.attack(d);
 
         if (range === null) return;
+        const attackbox: Hitbox = {
+            left: range[0],
+            right: range[1],
+            top: range[2],
+            bottom: range[3]
+        };
 
         for (const other of this.players) {
             if (p.id === other.id) continue;
-
-            const hitbox = other.get_hitbox();
-
-            switch (d) {
-                case '+x':
-                case '-x':
-                    if (p.y < hitbox.top || p.y > hitbox.bottom) continue;
-
-                    if (range[0] <= hitbox.right && range[1] >= hitbox.left) {
-                        this.resolveAttack(p, other);
-                    }
-                    break;
-
-                case '+y':
-                case '-y':
-                    if (p.x < hitbox.left || p.x > hitbox.right) continue;
-
-                    if (range[2] <= hitbox.bottom && range[3] >= hitbox.top) {
-                        this.resolveAttack(p, other);
-                    }
-                    break;
+            if (this.checkHitboxCollision(attackbox, other.get_hitbox())){
+                this.resolveAttack(p, other);
             }
         }
+        for (const box of this.boxes) {
+            if (this.checkHitboxCollision(attackbox, box.get_hitbox())){
+                box.destroy();
+            }
+        }
+        this.removeDestroyedBoxes();
     }
     resolveAttack(p1: Player, p2: Player){
         if ( (p2.element=== 'paper' && p1.element=== 'rock')
@@ -254,6 +244,10 @@ export class Game{
         }
         else{
             p2.lose_life();
+            if (p2.lives<=0){
+                this.players= this.players.filter(player=> player.id !== p2.id);
+                this.check_game_over();
+            }
         }
     }
     obtain_box_content(p: Player, b:Box){

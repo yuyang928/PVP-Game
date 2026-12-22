@@ -1,5 +1,11 @@
 type Elem = 'rock'|'paper'|'scissors';
 type direction= '-y'|'+y'|'-x'|'+x';
+type Hitbox = {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+};
 
 class Player{
     id: number;
@@ -49,16 +55,16 @@ class Player{
 
         switch (dir) {
             case '+x':
-                return [this.x, this.x + range, this.y];
+                return [this.x, this.x + range, this.y-10, this.y+10];
 
             case '-x':
-                return [this.x - range, this.x, this.y];
+                return [this.x - range, this.x, this.y-10, this.y + 10];
 
             case '+y':
-                return [this.x, this.x, this.y, this.y + range];
+                return [this.x-10, this.x+10, this.y, this.y + range];
 
             case '-y':
-                return [this.x, this.x, this.y - range, this.y];
+                return [this.x-10, this.x+10, this.y - range, this.y];
         }
     }
     dash(dir: direction) {
@@ -92,12 +98,12 @@ class Player{
         this.x = Math.max(0, Math.min(800, this.x));
         this.y = Math.max(0, Math.min(500, this.y));
     }
-    get_hitbox() {
+    get_hitbox(): Hitbox {
         return {
             left: this.x - this.hitbox_width/2,
             right: this.x + this.hitbox_width/2,
             top: this.y - this.hitbox_height/2,
-            down: this.y + this.hitbox_height/2
+            bottom: this.y + this.hitbox_height/2
         };
     }
 }
@@ -108,12 +114,16 @@ class Box{
     destroyed: boolean;
     x: number;
     y: number;
+    hitbox_width: number;
+    hitbox_height: number;
     content: obj;
 
     constructor(x: number, y: number, id: number, content: obj){
         this.id= id;
         this.x= x;
         this.y= y;
+        this.hitbox_height= 60;
+        this.hitbox_width=60;
         this.content= content;
         this.destroyed= false;
     }
@@ -122,6 +132,14 @@ class Box{
     }
     open(){
         return this.content;
+    }
+    get_hitbox(): Hitbox{
+        return {
+            left: this.x - this.hitbox_width/2,
+            right: this.x + this.hitbox_width/2,
+            top: this.y - this.hitbox_height/2,
+            bottom: this.y + this.hitbox_height/2
+        };
     }
 
 }
@@ -173,6 +191,17 @@ export class Game{
         }
 
     }
+    checkCollision(a: Player | Box, b: Player | Box): boolean {
+        const h1 = a.get_hitbox();
+        const h2 = b.get_hitbox();
+
+        return (
+            h1.left < h2.right &&
+            h1.right > h2.left &&
+            h1.top < h2.bottom &&
+            h1.bottom > h2.top
+        );
+    }
     resolveTouch(p1: Player, p2: Player){ 
         if (p1.element===p2.element){
             return;
@@ -186,39 +215,35 @@ export class Game{
             p1.lose_life();
         }
     }
-    Check_attack(p: Player, d: direction){
-        const range= p.attack(d);
-        switch (d){
-            case '+x':
-                for (const other of this.players){
-                    if (p.id === other.id)continue;
-                    else if (other.y != p.y || range===null){
-                        continue;
-                    }
-                    else if ( range[0] <= other.x && range[1]>=other.x){
+    check_attack(p: Player, d: direction) {
+        const range = p.attack(d);
+
+        if (range === null) return;
+
+        for (const other of this.players) {
+            if (p.id === other.id) continue;
+
+            const hitbox = other.get_hitbox();
+
+            switch (d) {
+                case '+x':
+                case '-x':
+                    if (p.y < hitbox.top || p.y > hitbox.bottom) continue;
+
+                    if (range[0] <= hitbox.right && range[1] >= hitbox.left) {
                         this.resolveAttack(p, other);
                     }
-                }
-            case '-x':
-                for (const other of this.players){
-                    if (p.id === other.id)continue;
-                    else if (other.y != p.y || range===null){
-                        continue;
-                    }
-                    else if ( range[0] <= other.x && range[1]>=other.x){
+                    break;
+
+                case '+y':
+                case '-y':
+                    if (p.x < hitbox.left || p.x > hitbox.right) continue;
+
+                    if (range[2] <= hitbox.bottom && range[3] >= hitbox.top) {
                         this.resolveAttack(p, other);
                     }
-                } 
-            case '+y':
-                for (const other of this.players){
-                    if (p.id === other.id)continue;
-                    else if (other.x != p.x || range===null){
-                        continue;
-                    }
-                    else if ( range[0] <= other.x && range[1]>=other.x){
-                        this.resolveAttack(p, other);
-                    }
-                }
+                    break;
+            }
         }
     }
     resolveAttack(p1: Player, p2: Player){

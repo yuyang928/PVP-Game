@@ -17,10 +17,10 @@ const config = {
 
 function create() {
 
-    // character
+    
     this.rock = drawRock(this, 500, 1500);
 
-    // keyboard controls
+    
     this.wKey = this.input.keyboard.addKey('W');
     this.aKey = this.input.keyboard.addKey('A');
     this.sKey = this.input.keyboard.addKey('S');
@@ -36,27 +36,27 @@ function update(time, delta) {
     let dx = 0;
     let dy = 0;
 
-    // move right
+    
     if (this.dKey.isDown) {
         dx += 1;
     }
 
-    // move left
+    
     if (this.aKey.isDown) {
         dx -= 1;
     }
 
-    // move up
+    
     if (this.wKey.isDown) {
         dy -= 1;
     }
 
-    // move down
+   
     if (this.sKey.isDown) {
         dy += 1;
     }
 
-    // movement and running animation
+    
     if (dx !== 0 || dy !== 0) {
 
         const length = Math.sqrt(dx * dx + dy * dy);
@@ -76,12 +76,12 @@ function update(time, delta) {
         drawRockFrame(this.rock, 0);
     }
 
-    // horizontal barriers
+    
     this.rock.x = Phaser.Math.Clamp(
         this.rock.x, 70, config.width - 70
     );
 
-    // vertical barriers
+   
     this.rock.y = Phaser.Math.Clamp(
         this.rock.y, 58, config.height - 62
     );

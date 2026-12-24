@@ -74,7 +74,7 @@ class Player{
                 return [this.x-10, this.x+10, this.y - this.hitbox_height/2- range, this.y-this.hitbox_height/2];
         }
     }
-    dash(dir: direction, delta_x: number=0, delta_y:number=0): boolean {
+    dash(delta_x: number=0, delta_y:number=0): boolean {
         if (Date.now() < this.dash_timer) {
             return false;
         }
@@ -189,8 +189,12 @@ export class Game{
         this.players.push(player);
     }
     remove_dead_players(){
+        const prev_count = this.players.length;
+
         this.players = this.players.filter(player => player.lives>0);
-        this.check_game_over();
+        if (this.players.length <prev_count){
+            this.check_game_over();
+        }
     }
     start_game(){
         this.state= 'on';
@@ -325,7 +329,7 @@ export class Game{
 
         if (p.lives <=0) return;
 
-        if (!p.dash(d, delta_x, delta_y)) return;
+        if (!p.dash( delta_x, delta_y)) return;
 
         const crossedBoxes = this.get_crossed_box(p, startX, startY, p.x, p.y);
         for (let b of crossedBoxes){

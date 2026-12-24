@@ -294,42 +294,42 @@ export class Game{
     }
     dash_player(p: Player, d:direction){
         if(Date.now() < p.dash_timer || p.lives <=0) return;
-        
+
         const startX= p.x;
         const startY= p.y;
         let delta_x=0;
         let delta_y=0; 
-        if (d === '+x'){
-            delta_x= dash_dist;
-            delta_y= 0;
+        switch(d){
+            case '+x':
+                delta_x = dash_dist;
+                break;
+            case '-x':
+                delta_x = -dash_dist;
+                break;
+            case '+y':
+                delta_y= dash_dist;
+                break;
+            case '-y':
+                delta_y= -dash_dist;
         }
-        else if (d === '-x'){
-            delta_x= -1* dash_dist;
-            delta_y= 0;
-        }
-        else if ( d=== '+y'){
-            delta_x= 0;
-            delta_y= dash_dist;
-        }
-        else{
-            delta_x= 0;
-            delta_y= -1* dash_dist;
-        }
-        for (const q of this.players){
-            if (this.checkHitboxCollision(p.get_swept_hitbox(delta_x, delta_y), q.get_hitbox())){
-                if (q.id === p.id){
-                    continue;
-                }
+        const swept= p.get_swept_hitbox(delta_x, delta_y);
+
+        for (const q of [...this.players]){
+            if(p.id === q.id || q.lives <=0) continue;
+            if (this.checkHitboxCollision(swept, q.get_hitbox())){
                 this.resolveTouch(p,q);
-                delta_x= q.x - 2* q.hitbox_width;
-                delta_y= q.y - 2* q.hitbox_height;
             }
+            if (p.lives <=0)break;
         }
+        this.remove_dead_players();
+
+        if (p.lives <=0) return;
+
         if (!p.dash(d, delta_x, delta_y)) return;
-        for (let b of this.get_crossed_box(p,startX, startY, p.x, p.y)){
-            if (this.checkHitboxCollision(p.get_swept_hitbox(delta_x, delta_y), b.get_hitbox())){
-                this.obtain_box_content(p, b);
-            }
+
+        const crossedBoxes = this.get_crossed_box(p, startX, startY, p.x, p.y);
+        for (let b of crossedBoxes){
+            this.obtain_box_content(p, b);
         }
 
     }

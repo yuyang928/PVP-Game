@@ -1,3 +1,4 @@
+
 import Phaser from "phaser";
 import { drawRock, drawRockFrame } from "./rock.js";
 import { drawPaper } from "./paper.js";
@@ -182,10 +183,14 @@ function startGame() {
 }
 
 const config = {
+
     type: Phaser.AUTO,
+
     width: window.innerWidth,
     height: window.innerHeight,
+
     backgroundColor: "#121923",
+
     parent: "game-container",
 
     scale: {
@@ -219,26 +224,21 @@ function createPlayer(scene, selection, x, y, id) {
             break;
     }
 
-    let keys;
-
-    if (selection.controls === "wasd") {
-
-        keys = scene.input.keyboard.addKeys({
-            up: "W",
-            down: "S",
-            left: "A",
-            right: "D"
-        });
-
-    } else {
-
-        keys = scene.input.keyboard.addKeys({
-            up: "UP",
-            down: "DOWN",
-            left: "LEFT",
-            right: "RIGHT"
-        });
-    }
+    const keys = scene.input.keyboard.addKeys(
+        selection.controls === "wasd"
+            ? {
+                up: "W",
+                down: "S",
+                left: "A",
+                right: "D"
+            }
+            : {
+                up: "UP",
+                down: "DOWN",
+                left: "LEFT",
+                right: "RIGHT"
+            }
+    );
 
     const label = scene.add.text(
         x,
@@ -258,7 +258,10 @@ function createPlayer(scene, selection, x, y, id) {
         graphics: character,
         keys: keys,
         label: label,
-        runTime: 0
+        runTime: 0,
+        scaleX: character.scaleX,
+        scaleY: character.scaleY,
+        angle: character.angle
     };
 }
 
@@ -272,14 +275,17 @@ function create() {
     grid.lineStyle(1, 0x354659, 0.6);
 
     for (let x = 0; x <= ARENA_WIDTH; x += 100) {
+
         grid.lineBetween(x, 0, x, ARENA_HEIGHT);
     }
 
     for (let y = 0; y <= ARENA_HEIGHT; y += 100) {
+
         grid.lineBetween(0, y, ARENA_WIDTH, y);
     }
 
     grid.lineStyle(5, 0x8992a0);
+
     grid.strokeRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
 
     this.player1 = createPlayer(
@@ -310,6 +316,57 @@ function create() {
     updateCamera(this);
 }
 
+function animatePlayer(player, moving, delta) {
+
+    const character = player.graphics;
+
+    if (moving) {
+
+        player.runTime += delta;
+
+    } else {
+
+        player.runTime = 0;
+    }
+
+    const wave = Math.sin(player.runTime * 0.015);
+
+    switch (player.element) {
+
+        case "rock":
+
+            drawRockFrame(character, wave * 15);
+
+            break;
+
+        case "paper":
+
+            character.setScale(
+                player.scaleX * (1 + wave * 0.06),
+                player.scaleY * (1 - wave * 0.06)
+            );
+
+            character.setAngle(
+                player.angle + wave * 5
+            );
+
+            break;
+
+        case "scissors":
+
+            character.setAngle(
+                player.angle + wave * 10
+            );
+
+            character.setScale(
+                player.scaleX,
+                player.scaleY * (1 + wave * 0.04)
+            );
+
+            break;
+    }
+}
+
 function movePlayer(player, delta) {
 
     let dx = 0;
@@ -338,32 +395,21 @@ function movePlayer(player, delta) {
 
     character.x = Phaser.Math.Clamp(
         character.x,
-        70,
-        ARENA_WIDTH - 70
+        80,
+        ARENA_WIDTH - 80
     );
 
     character.y = Phaser.Math.Clamp(
         character.y,
-        58,
-        ARENA_HEIGHT - 62
+        80,
+        ARENA_HEIGHT - 80
     );
 
     const moving =
         character.x !== oldX ||
         character.y !== oldY;
 
-    if (moving) {
-        player.runTime += delta;
-    } else {
-        player.runTime = 0;
-    }
-
-    const stride =
-        Math.sin(player.runTime * 0.015) * 15;
-
-    if (player.element === "rock") {
-        drawRockFrame(character, stride);
-    }
+    animatePlayer(player, moving, delta);
 
     player.label.setPosition(
         character.x,
@@ -396,12 +442,14 @@ function updateCamera(scene) {
     );
 
     camera.setZoom(zoom);
+
     camera.centerOn(centerX, centerY);
 }
 
 function update(time, delta) {
 
     for (const player of this.players) {
+
         movePlayer(player, Math.min(delta, 50));
     }
 
@@ -409,3 +457,4 @@ function update(time, delta) {
 }
 
 renderLobby();
+

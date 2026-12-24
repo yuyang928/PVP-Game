@@ -183,6 +183,11 @@
             "paper",
             "scissors"
         ];
+        const characterNames = {
+            rock: "Rock-and-Rolled",
+            paper: "Paper-the-Reaper",
+            scissors: "Scissor-Says"
+        };
 
         const icons = ["🪨", "📄", "✂️"];
 
@@ -210,8 +215,8 @@
                     .textContent = icons[player.characterIndex];
 
                 document.getElementById(`name${i}`)
-                    .textContent =
-                        characters[player.characterIndex].toUpperCase();
+                       .textContent =
+                     characterNames[characters[player.characterIndex]];  
 
                 document.getElementById(`controls${i}`)
                     .textContent = player.controls === "wasd"

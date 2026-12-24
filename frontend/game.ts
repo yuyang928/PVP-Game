@@ -14,7 +14,7 @@ export const ARENA_WIDTH = 1000;
 export const ARENA_HEIGHT = 3000;
 
 const DASH_DIST = 100;
-const ATTACK_RANGE = 35;
+const ATTACK_RANGE = 100;
 const ATTACK_COOL = 2000;
 const DASH_COOL = 1500;
 const IMMUNE_DUR = 1000;
@@ -207,8 +207,28 @@ export class Game {
     move_player(p: Player, dx: number, dy: number) {
         if (this.state !== 'on' || p.lives <= 0) return;
 
+        const oldX= p.x;
+        const oldY= p.y;
+
         p.move(dx, dy);
-        this.check_player_collisions();
+
+        for (const q of this.players){
+            if (q.id === p.id || q.lives <=0 || p.lives <=0) continue;
+
+            if (this.checkHitboxCollision(p.get_hitbox(), q.get_hitbox())){
+                this.resolveTouch(p,q);
+                p.x= oldX;
+                p.y = oldY;
+                return;
+            }
+        }
+        for (const b of this.boxes){
+            if (this.checkHitboxCollision(p.get_hitbox(), b.get_hitbox())){
+                p.x= oldX;
+                p.y= oldY;
+                return;
+            }
+        }
     }
 
     remove_dead_players() {

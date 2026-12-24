@@ -373,6 +373,37 @@ export class Game {
 
         for (const box of crossedBoxes) {
             this.obtain_box_content(p, box);
+
+            if (this.checkCollision(p, box)){
+                this.push_out_of_box(p, box, dir);
+            }
+        }
+    }
+
+    push_out_of_box(p: Player, b: Box, dir: Direction){
+        const halfW= p.hitbox_width /2;
+        const halfH = p.hitbox_height/2;
+
+        switch(dir){
+            case '+x':
+                p.x = b.x + b.hitbox_width/2 + halfW;
+                break;
+            case '-x':
+                p.x = b.x - b.hitbox_width/2 - halfW;
+                break;
+            case '+y':
+                p.y = b.y + b.hitbox_height/2 + halfH;
+                break;
+            case '-y':
+                p.y = b.y - b. hitbox_height/2 - halfH;
+                break;
+        }
+    }
+    //deal with this later
+    push_out_of_boxes(p: Player, d: Direction){
+        for (const b of this.boxes){
+            if (!this.checkCollision(p, b)) continue;
+            this.push_out_of_box(p, b, d);
         }
     }
 

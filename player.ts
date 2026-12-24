@@ -8,6 +8,12 @@ type Hitbox = {
 };
 
 const dash_dist= 100;
+const attack_range = 35;
+const attack_cool= 2000;
+const dash_cool= 1500;
+const immune_dur= 1000;
+
+const SCREEN_WIDTH=800;
 
 class Player{
     id: number;
@@ -314,23 +320,26 @@ export class Game{
         let delta_x=0;
         let delta_y=0; 
         if (d === '+x'){
-            delta_x= p.x+ dash_dist;
-            delta_y= p.y;
+            delta_x= dash_dist;
+            delta_y= 0;
         }
         else if (d === '-x'){
-            delta_x= p.x - dash_dist;
-            delta_y= p.y;
+            delta_x= -1* dash_dist;
+            delta_y= 0;
         }
         else if ( d=== '+y'){
-            delta_x= p.x;
-            delta_y= p.y + dash_dist;
+            delta_x= 0;
+            delta_y= dash_dist;
         }
         else{
-            delta_x= p.x;
-            delta_y= p.y- dash_dist;
+            delta_x= 0;
+            delta_y= -1* dash_dist;
         }
         for (const q of this.players){
             if (this.checkHitboxCollision(p.get_swept_hitbox(delta_x, delta_y), q.get_hitbox())){
+                if (q.id === p.id){
+                    continue;
+                }
                 this.resolveTouch(p,q);
                 delta_x= q.x - 2* q.hitbox_width;
                 delta_y= q.y - 2* q.hitbox_height;

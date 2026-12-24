@@ -14,6 +14,10 @@ const dash_cool= 1500;
 const immune_dur= 1000;
 
 const SCREEN_WIDTH=800;
+const SCREEN_HEIGHT= 500;
+
+const ARENA_WIDTH= 1000;
+const ARENA_HEIGHT= 700;
 
 class Player{
     id: number;
@@ -38,7 +42,7 @@ class Player{
         this.hitbox_width= 70;
         this.element= ele;
         this.lives=3;
-        this.immune_timer= Date.now()+1000;
+        this.immune_timer= Date.now()+ immune_dur;
         this.box= -1;
  //       this.key= true;
     }
@@ -52,22 +56,22 @@ class Player{
             return null;
         }
 
-        this.attack_timer = Date.now() + 2000; //hardcoded
+        this.attack_timer = Date.now() + attack_cool; 
 
-        const range = 35;
+        const range = attack_range;
 
         switch (dir) {
             case '+x':
-                return [this.x, this.x + range, this.y-10, this.y+10];
+                return [this.x + this.hitbox_width/2, this.x+ this.hitbox_width/2 + range, this.y-10, this.y+10];
 
             case '-x':
-                return [this.x - range, this.x, this.y-10, this.y + 10];
+                return [this.x- this.hitbox_width/2 - range, this.x-this.hitbox_width/2, this.y-10, this.y + 10];
 
             case '+y':
-                return [this.x-10, this.x+10, this.y, this.y + range];
+                return [this.x-10, this.x+10, this.y+this.hitbox_height/2, this.y+ this.hitbox_height/2 + range];
 
             case '-y':
-                return [this.x-10, this.x+10, this.y - range, this.y];
+                return [this.x-10, this.x+10, this.y - this.hitbox_height/2- range, this.y-this.hitbox_height/2];
         }
     }
     dash(dir: direction, delta_x: number=0, delta_y:number=0): boolean {
@@ -75,42 +79,14 @@ class Player{
             return false;
         }
 
-        this.dash_timer = Date.now() + 1500; //hardcoded
+        this.dash_timer = Date.now() + dash_cool; 
+        this.x +=delta_x;
+        this.y += delta_y;
 
-
-        switch (dir) {
-            case '+x':
-                if (delta_x !=0){
-                    this.x+= delta_x;
-                }
-                else{this.x += dash_dist;}
-                break;
-
-            case '-x':
-                if (delta_x !=0){
-                    this.x -= delta_x;
-                }
-                else{this.x -= dash_dist;}
-                break;
-
-            case '+y':
-                if (delta_y!=0){
-                    this.y += delta_y;
-                }
-                else{this.y += dash_dist;}
-                break;
-
-            case '-y':
-                if (delta_y !=0){
-                    this.y -= delta_y;
-                }
-                else{this.y -= dash_dist;}
-                break;
-        }
 
         // Keep player inside screen boundaries
-        this.x = Math.max(35, Math.min(765, this.x)); //hardcoded
-        this.y = Math.max(25, Math.min(475, this.y));
+        this.x = Math.max(this.hitbox_width/2, Math.min(ARENA_WIDTH- this.hitbox_width/2, this.x)); //hardcoded
+        this.y = Math.max(this.hitbox_height/2, Math.min(ARENA_HEIGHT- this.hitbox_height/2, this.y));
         return true;
     }
     get_hitbox(): Hitbox {
@@ -127,7 +103,7 @@ class Player{
     take_damage(): boolean {
         if (this.immune) return false;
         this.lives --;
-        this.immune_timer= Date.now() + 1000;
+        this.immune_timer= Date.now() + immune_dur;
         return true;
     }
     get_hitbox_after(delta_x:number, delta_y:number): Hitbox{
@@ -253,6 +229,8 @@ export class Game{
                 const p1 = this.players[i];
                 const p2 = this.players[j];
 
+                if (p1.lives <=0 || p2.lives<=0) continue;
+
                 if (this.checkCollision(p1, p2)) {
                     this.resolveTouch(p1, p2);
                 }
@@ -263,6 +241,7 @@ export class Game{
     }
 
     resolveTouch(p1: Player, p2: Player){ 
+        if (p1.lives<=0 || p2.lives <=0) return;
         if (p1.element===p2.element){
             return;
         }
@@ -270,14 +249,10 @@ export class Game{
         if ( (p1.element=== 'paper' && p2.element=== 'rock')
             || (p1.element=== 'rock' && p2.element === 'scissors')
         || (p1.element=== 'scissors' && p2.element=== 'paper') ){
-            if (p2.take_damage()){
-                this.remove_dead_players();
-            }
+            p2.take_damage();
         }
         else{
-            if (p1.take_damage()) {
-                this.remove_dead_players();
-            }
+            p1.take_damage();
         }
     }
     check_attack(p: Player, d: direction) {
@@ -292,7 +267,7 @@ export class Game{
         };
 
         for (const other of [...this.players]) {
-            if (p.id === other.id) continue;
+            if (p.id === other.id || other.lives <=0) continue;
             if (this.checkHitboxCollision(attackbox, other.get_hitbox())){
                 this.resolveAttack(p, other);
             }
@@ -303,18 +278,23 @@ export class Game{
             }
         }
         this.removeDestroyedBoxes();
+        this.remove_dead_players();
     }
     resolveAttack(p1: Player, p2: Player){
+        if(p1.lives <=0 || p2.lives <=0) return;
+
         if ( (p2.element=== 'paper' && p1.element=== 'rock')
             || (p2.element=== 'rock' && p1.element === 'scissors')
         || (p2.element=== 'scissors' && p1.element=== 'paper') ){
             return;
         }
-        else if(p2.take_damage()){
-            this.remove_dead_players();
+        else {
+            p2.take_damage();
         }
     }
     dash_player(p: Player, d:direction){
+        if(Date.now() < p.dash_timer || p.lives <=0) return;
+        
         const startX= p.x;
         const startY= p.y;
         let delta_x=0;

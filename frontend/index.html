@@ -1,9 +1,222 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+
 <head>
-    <title>PvP Game</title>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>PVP Game</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #202b3a;
+            color: white;
+            font-family: Arial, sans-serif;
+        }
+
+        #lobby {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto;
+            background: #202b3a;
+            padding: 30px 15px;
+            z-index: 10;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 40px;
+            letter-spacing: 3px;
+        }
+
+        .players {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+        }
+
+        .player-card {
+            width: min(320px, 90vw);
+            padding: 25px;
+            background: #354659;
+            border: 3px solid #8992a0;
+            border-radius: 15px;
+            text-align: center;
+        }
+
+        .character-selection {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin: 25px 0;
+        }
+
+        .character-icon {
+            font-size: 80px;
+            margin: 20px 0;
+        }
+
+        .character-name {
+            font-size: 25px;
+            font-weight: bold;
+        }
+
+        button {
+            padding: 12px 18px;
+            background: #505967;
+            border: 1px solid #8992a0;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        button:hover:not(:disabled) {
+            background: #697381;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+
+        .status {
+            margin-top: 25px;
+            font-weight: bold;
+            color: #f0bf75;
+        }
+
+        .ready {
+            border-color: #65a87d;
+        }
+
+        .ready .status {
+            color: #65d58c;
+        }
+
+        #instructions {
+            margin-top: 35px;
+            font-size: 22px;
+            text-align: center;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+        }
+
+    </style>
 </head>
+
 <body>
-    <script type="module" src="./frontend.js"></script>
+
+    <div id="lobby">
+
+        <h1>ROCK PAPER SCISSORS</h1>
+
+        <p>Choose your character and keyboard controls</p>
+
+        <div class="players">
+
+            <!-- player 1 -->
+
+            <div class="player-card" id="card1">
+
+                <h2>PLAYER 1</h2>
+
+                <div class="character-icon" id="icon1">
+                    🪨
+                </div>
+
+                <div class="character-selection">
+
+                    <button id="previous1">◀</button>
+
+                    <span class="character-name" id="character1">
+                        Rock
+                    </span>
+
+                    <button id="next1">▶</button>
+
+                </div>
+
+                <p>Keyboard controls</p>
+
+                <button id="controls1">W A S D</button>
+
+                <p class="status" id="status1">
+                    NOT READY
+                </p>
+
+            </div>
+
+
+            <!-- player 2 -->
+
+            <div class="player-card" id="card2">
+
+                <h2>PLAYER 2</h2>
+
+                <div class="character-icon" id="icon2">
+                    ✂️
+                </div>
+
+                <div class="character-selection">
+
+                    <button id="previous2">◀</button>
+
+                    <span class="character-name" id="character2">
+                        Scissors
+                    </span>
+
+                    <button id="next2">▶</button>
+
+                </div>
+
+                <p>Keyboard controls</p>
+
+                <button id="controls2">Arrow Keys</button>
+
+                <p class="status" id="status2">
+                    NOT READY
+                </p>
+
+            </div>
+
+        </div>
+
+        <p id="instructions">
+            Player 1 — Press ENTER to confirm
+        </p>
+
+    </div>
+
+    <div id="game-container"></div>
+
+    <script type="module" src="./main.js"></script>
+
 </body>
+
 </html>

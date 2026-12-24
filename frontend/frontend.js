@@ -3,11 +3,194 @@ import { drawRock, drawRockFrame } from "./rock.js";
 import { drawPaper } from "./paper.js";
 import { drawScissors } from "./scissor.js";
 
+const ARENA_WIDTH = 1000;
+const ARENA_HEIGHT = 3000;
+const SPEED = 220;
+
+const characters = ["rock", "paper", "scissors"];
+const characterNames = ["Rock", "Paper", "Scissors"];
+const characterIcons = ["🪨", "📄", "✂️"];
+
+const selections = [
+    {
+        characterIndex: 0,
+        controls: "wasd",
+        ready: false
+    },
+    {
+        characterIndex: 2,
+        controls: "arrows",
+        ready: false
+    }
+];
+
+let gameStarted = false;
+
+function renderLobby() {
+
+    for (let i = 0; i < 2; i++) {
+
+        const number = i + 1;
+        const player = selections[i];
+
+        document.getElementById(`character${number}`).textContent =
+            characterNames[player.characterIndex];
+
+        document.getElementById(`icon${number}`).textContent =
+            characterIcons[player.characterIndex];
+
+        document.getElementById(`controls${number}`).textContent =
+            player.controls === "wasd" ? "W A S D" : "Arrow Keys";
+
+        document.getElementById(`status${number}`).textContent =
+            player.ready ? "READY" : "NOT READY";
+
+        document.getElementById(`card${number}`)
+            .classList.toggle("ready", player.ready);
+
+        document.getElementById(`previous${number}`).disabled =
+            player.ready;
+
+        document.getElementById(`next${number}`).disabled =
+            player.ready;
+
+        document.getElementById(`controls${number}`).disabled =
+            selections.some(p => p.ready);
+    }
+}
+
+function changeCharacter(playerIndex, direction) {
+
+    const player = selections[playerIndex];
+
+    if (player.ready) return;
+
+    player.characterIndex = (
+        player.characterIndex +
+        direction +
+        characters.length
+    ) % characters.length;
+
+    renderLobby();
+}
+
+function switchControls() {
+
+    if (selections.some(player => player.ready)) {
+        return;
+    }
+
+    const temporary = selections[0].controls;
+
+    selections[0].controls = selections[1].controls;
+    selections[1].controls = temporary;
+
+    renderLobby();
+}
+
+for (let i = 0; i < 2; i++) {
+
+    const number = i + 1;
+
+    document.getElementById(`previous${number}`)
+        .addEventListener("click", () => {
+            changeCharacter(i, -1);
+        });
+
+    document.getElementById(`next${number}`)
+        .addEventListener("click", () => {
+            changeCharacter(i, 1);
+        });
+
+    document.getElementById(`controls${number}`)
+        .addEventListener("click", switchControls);
+}
+
+function lobbyKeyboard(event) {
+
+    if (gameStarted) return;
+
+    const key = event.key.toLowerCase();
+
+    const selectionKeys = [
+        "a",
+        "d",
+        "arrowleft",
+        "arrowright",
+        "enter"
+    ];
+
+    if (!selectionKeys.includes(key)) return;
+
+    event.preventDefault();
+
+    if (event.repeat) return;
+
+    if (key === "enter") {
+
+        if (!selections[0].ready) {
+
+            selections[0].ready = true;
+
+            document.getElementById("instructions").textContent =
+                "Player 2 — Press ENTER to confirm";
+
+        } else if (!selections[1].ready) {
+
+            selections[1].ready = true;
+        }
+
+        renderLobby();
+
+        if (selections.every(player => player.ready)) {
+            startGame();
+        }
+
+        return;
+    }
+
+    for (let i = 0; i < 2; i++) {
+
+        const player = selections[i];
+
+        if (player.controls === "wasd") {
+
+            if (key === "a") changeCharacter(i, -1);
+            if (key === "d") changeCharacter(i, 1);
+
+        } else {
+
+            if (key === "arrowleft") changeCharacter(i, -1);
+            if (key === "arrowright") changeCharacter(i, 1);
+        }
+    }
+}
+
+window.addEventListener("keydown", lobbyKeyboard, true);
+
+function startGame() {
+
+    if (gameStarted) return;
+
+    gameStarted = true;
+
+    window.removeEventListener("keydown", lobbyKeyboard, true);
+
+    document.getElementById("lobby").remove();
+
+    new Phaser.Game(config);
+}
+
 const config = {
     type: Phaser.AUTO,
-    width: 2000,
-    height: 3000,
-    backgroundColor: "#202b3a",
+    width: window.innerWidth,
+    height: window.innerHeight,
+    backgroundColor: "#121923",
+    parent: "game-container",
+
+    scale: {
+        mode: Phaser.Scale.RESIZE
+    },
 
     scene: {
         create: create,
@@ -15,76 +198,214 @@ const config = {
     }
 };
 
-function create() {
+function createPlayer(scene, selection, x, y, id) {
 
-    
-    this.rock = drawRock(this, 500, 1500);
+    const element = characters[selection.characterIndex];
 
-    
-    this.wKey = this.input.keyboard.addKey('W');
-    this.aKey = this.input.keyboard.addKey('A');
-    this.sKey = this.input.keyboard.addKey('S');
-    this.dKey = this.input.keyboard.addKey('D');
+    let character;
 
-    this.runTime = 0;
+    switch (element) {
+
+        case "rock":
+            character = drawRock(scene, x, y);
+            break;
+
+        case "paper":
+            character = drawPaper(scene, x, y);
+            break;
+
+        case "scissors":
+            character = drawScissors(scene, x, y);
+            break;
+    }
+
+    let keys;
+
+    if (selection.controls === "wasd") {
+
+        keys = scene.input.keyboard.addKeys({
+            up: "W",
+            down: "S",
+            left: "A",
+            right: "D"
+        });
+
+    } else {
+
+        keys = scene.input.keyboard.addKeys({
+            up: "UP",
+            down: "DOWN",
+            left: "LEFT",
+            right: "RIGHT"
+        });
+    }
+
+    const label = scene.add.text(
+        x,
+        y - 85,
+        `P${id}`,
+        {
+            fontSize: "20px",
+            color: id === 1 ? "#94c4ff" : "#f1a1a1"
+        }
+    );
+
+    label.setOrigin(0.5);
+
+    return {
+        id: id,
+        element: element,
+        graphics: character,
+        keys: keys,
+        label: label,
+        runTime: 0
+    };
 }
 
-function update(time, delta) {
+function create() {
 
-    const speed = 220;
+    const grid = this.add.graphics();
+
+    grid.fillStyle(0x202b3a);
+    grid.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+    grid.lineStyle(1, 0x354659, 0.6);
+
+    for (let x = 0; x <= ARENA_WIDTH; x += 100) {
+        grid.lineBetween(x, 0, x, ARENA_HEIGHT);
+    }
+
+    for (let y = 0; y <= ARENA_HEIGHT; y += 100) {
+        grid.lineBetween(0, y, ARENA_WIDTH, y);
+    }
+
+    grid.lineStyle(5, 0x8992a0);
+    grid.strokeRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+    this.player1 = createPlayer(
+        this,
+        selections[0],
+        300,
+        1500,
+        1
+    );
+
+    this.player2 = createPlayer(
+        this,
+        selections[1],
+        700,
+        1500,
+        2
+    );
+
+    this.players = [
+        this.player1,
+        this.player2
+    ];
+
+    this.cameras.main.setBounds(
+        0, 0, ARENA_WIDTH, ARENA_HEIGHT
+    );
+
+    updateCamera(this);
+}
+
+function movePlayer(player, delta) {
 
     let dx = 0;
     let dy = 0;
 
-    
-    if (this.dKey.isDown) {
-        dx += 1;
-    }
+    if (player.keys.right.isDown) dx += 1;
+    if (player.keys.left.isDown) dx -= 1;
+    if (player.keys.up.isDown) dy -= 1;
+    if (player.keys.down.isDown) dy += 1;
 
-    
-    if (this.aKey.isDown) {
-        dx -= 1;
-    }
+    const character = player.graphics;
 
-    
-    if (this.wKey.isDown) {
-        dy -= 1;
-    }
+    const oldX = character.x;
+    const oldY = character.y;
 
-   
-    if (this.sKey.isDown) {
-        dy += 1;
-    }
-
-    
     if (dx !== 0 || dy !== 0) {
 
         const length = Math.sqrt(dx * dx + dy * dy);
 
-        this.rock.x += (dx / length) * speed * delta / 1000;
-        this.rock.y += (dy / length) * speed * delta / 1000;
+        character.x +=
+            (dx / length) * SPEED * delta / 1000;
 
-        this.runTime += delta;
-
-        const stride = Math.sin(this.runTime * 0.015) * 15;
-
-        drawRockFrame(this.rock, stride);
-
-    } else {
-
-        this.runTime = 0;
-        drawRockFrame(this.rock, 0);
+        character.y +=
+            (dy / length) * SPEED * delta / 1000;
     }
 
-    
-    this.rock.x = Phaser.Math.Clamp(
-        this.rock.x, 70, config.width - 70
+    character.x = Phaser.Math.Clamp(
+        character.x,
+        70,
+        ARENA_WIDTH - 70
     );
 
-   
-    this.rock.y = Phaser.Math.Clamp(
-        this.rock.y, 58, config.height - 62
+    character.y = Phaser.Math.Clamp(
+        character.y,
+        58,
+        ARENA_HEIGHT - 62
+    );
+
+    const moving =
+        character.x !== oldX ||
+        character.y !== oldY;
+
+    if (moving) {
+        player.runTime += delta;
+    } else {
+        player.runTime = 0;
+    }
+
+    const stride =
+        Math.sin(player.runTime * 0.015) * 15;
+
+    if (player.element === "rock") {
+        drawRockFrame(character, stride);
+    }
+
+    player.label.setPosition(
+        character.x,
+        character.y - 85
     );
 }
 
-new Phaser.Game(config);
+function updateCamera(scene) {
+
+    const p1 = scene.player1.graphics;
+    const p2 = scene.player2.graphics;
+
+    const camera = scene.cameras.main;
+
+    const centerX = (p1.x + p2.x) / 2;
+    const centerY = (p1.y + p2.y) / 2;
+
+    const distanceX = Math.abs(p1.x - p2.x);
+    const distanceY = Math.abs(p1.y - p2.y);
+
+    const baseZoom = Math.max(
+        camera.width / ARENA_WIDTH,
+        camera.height / ARENA_HEIGHT
+    );
+
+    const zoom = Math.min(
+        baseZoom,
+        camera.width / (distanceX + 220),
+        camera.height / (distanceY + 220)
+    );
+
+    camera.setZoom(zoom);
+    camera.centerOn(centerX, centerY);
+}
+
+function update(time, delta) {
+
+    for (const player of this.players) {
+        movePlayer(player, Math.min(delta, 50));
+    }
+
+    updateCamera(this);
+}
+
+renderLobby();

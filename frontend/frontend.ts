@@ -5,15 +5,8 @@ import { drawRock, drawRockFrame } from "./rock.js";
 import { drawPaper } from "./paper.js";
 import { drawScissors } from "./scissor.js";
 
-import {
-    Game,
-    Player,
-    Box,
-    Elem,
-    Direction,
-    ARENA_WIDTH,
-    ARENA_HEIGHT
-} from "./game.ts";
+import { Game, ARENA_WIDTH, ARENA_HEIGHT } from "./game.ts";
+import type { Player, Box, Elem, Direction } from "./game.ts";
 
 const SPEED = 220;
 
@@ -40,6 +33,7 @@ type VisualPlayer = {
 class ArenaScene extends Phaser.Scene {
     logic = new Game();
     onGameReady?: () => void;
+    onGameError?: (error: unknown) => void; 
 
     visualPlayers: VisualPlayer[] = [];
     boxVisuals = new Map<number, Phaser.GameObjects.Container>();
@@ -49,36 +43,39 @@ class ArenaScene extends Phaser.Scene {
     }
 
     create() {
-        this.createArena();
-
-        // Create the two game-logic players.
-        this.logic.addPlayer(1, selections[0].element, 300, 1500);
-        this.logic.addPlayer(2, selections[1].element, 700, 1500);
-
-        // Create the corresponding Phaser characters.
-        this.visualPlayers = this.logic.players.map((player: Player, index: number) => {
-        return this.createPlayer(player, selections[index]);
-        });
-
-        // Create some test boxes.
-        this.logic.addBox(1, "rock", 450, 1300);
-        this.logic.addBox(2, "paper", 550, 1700);
-        this.logic.addBox(3, "life", 300, 1900);
-        this.logic.addBox(4, "scissors", 700, 1200);
-        this.logic.addBox(5, "empty", 500, 2100);
-
-        this.syncBoxes();
-
-        this.cameras.main.setBounds(
-            0, 0, ARENA_WIDTH, ARENA_HEIGHT
-        );
-
-        this.logic.start_game();
-
-        this.updateCamera();
-        this.updateCamera();
-        this.onGameReady?.();
+    try {
+        this.createGame();
+    } catch (error) {
+        this.onGameError?.(error);
     }
+}
+
+createGame() {
+    this.createArena();
+
+    this.logic.addPlayer(1, selections[0].element, 300, 1500);
+    this.logic.addPlayer(2, selections[1].element, 700, 1500);
+
+    this.visualPlayers = this.logic.players.map((player: Player, index: number) => {
+        return this.createPlayer(player, selections[index]);
+    });
+
+    this.logic.addBox(1, "rock", 450, 1300);
+    this.logic.addBox(2, "paper", 550, 1700);
+    this.logic.addBox(3, "life", 300, 1900);
+    this.logic.addBox(4, "scissors", 700, 1200);
+    this.logic.addBox(5, "empty", 500, 2100);
+
+    this.syncBoxes();
+
+    this.cameras.main.setBounds(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+    this.logic.start_game();
+    this.updateCamera();
+    this.onGameReady?.();
+}
+
+
 
     createArena() {
         const grid = this.add.graphics();
@@ -140,7 +137,7 @@ class ArenaScene extends Phaser.Scene {
         }
 
         const attackKey = this.input.keyboard!.addKey(
-            selection.controls === "wasd" ? "F" : "SLASH"
+            selection.controls === "wasd" ? "F" : "FORWARD_SLASH"
         );
 
         const dashKey = this.input.keyboard!.addKey(
@@ -440,25 +437,19 @@ class ArenaScene extends Phaser.Scene {
 
 let selections: Selection[] = [];
 
-export function startGame(
-    chosenPlayers: Selection[]
-): Promise<Phaser.Game> {
-
+export function startGame(chosenPlayers: Selection[]): Promise<Phaser.Game> {
     if (chosenPlayers.length !== 2) {
-        return Promise.reject(
-            new Error("Exactly two players are required.")
-        );
+        return Promise.reject(new Error("Exactly two players are required."));
     }
 
     selections = chosenPlayers;
+    let game: Phaser.Game | undefined;
 
-    return new Promise((resolve, reject) => {
-
+    return new Promise<Phaser.Game>((resolve, reject) => {
         const scene = new ArenaScene();
 
-        scene.onGameReady = () => {
-            resolve(game);
-        };
+        scene.onGameReady = () => resolve(scene.game);
+        scene.onGameError = error => reject(error);
 
         const config: Phaser.Types.Core.GameConfig = {
             type: Phaser.AUTO,
@@ -472,6 +463,9 @@ export function startGame(
             scene: [scene]
         };
 
-        const game = new Phaser.Game(config);
+        game = new Phaser.Game(config);
+    }).catch(error => {
+        if (game) game.destroy(true);
+        throw error;
     });
 }

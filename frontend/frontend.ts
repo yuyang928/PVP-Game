@@ -214,12 +214,12 @@ createGame() {
             );
         }
 
-        // Attack in the direction the player is facing.
+        
         if (Phaser.Input.Keyboard.JustDown(visual.attackKey)) {
             this.logic.check_attack(player, visual.facing);
         }
 
-        // Dash in the direction the player is facing.
+        
         if (Phaser.Input.Keyboard.JustDown(visual.dashKey)) {
             this.logic.dash_player(player, visual.facing);
         }
@@ -259,14 +259,14 @@ createGame() {
         for (const visual of this.visualPlayers) {
             const player = this.getLogicPlayer(visual.id);
 
-            // A dead player has been removed from the game.
+            
             if (!player) {
                 visual.graphics.destroy();
                 visual.label.destroy();
                 continue;
             }
 
-            // If a box changes the player's element, replace the character.
+            
             if (visual.element !== player.element) {
                 visual.graphics.destroy();
 
@@ -297,7 +297,7 @@ createGame() {
                 "P" + player.id + " | Lives: " + player.lives
             );
 
-            // Show when temporary immunity is active.
+            
             visual.graphics.setAlpha(player.immune ? 0.5 : 1);
         }
 
@@ -306,51 +306,37 @@ createGame() {
         );
     }
 
-    syncBoxes() {
-        const existingIds = new Set(
-            this.logic.boxes.map((box:Box) => box.id)
-        );
-
-        // Remove visuals for boxes that no longer exist.
-        for (const [id, container] of this.boxVisuals) {
-            if (!existingIds.has(id)) {
+        syncBoxes(){
+        const existingIds = new Set(this.logic.boxes.map(box => box.id));
+        for(const [id, container] of this.boxVisuals){
+            if(!existingIds.has(id)){
                 container.destroy(true);
                 this.boxVisuals.delete(id);
             }
         }
-
-        // Create visuals for new boxes.
-        for (const box of this.logic.boxes) {
-            if (this.boxVisuals.has(box.id)) continue;
-
-            const container = this.createBox(box);
-            this.boxVisuals.set(box.id, container);
+        for(const box of this.logic.boxes){
+            if(!this.boxVisuals.has(box.id)){
+                this.boxVisuals.set(box.id, this.createBox(box));
+            }
         }
     }
-
-    createBox(box: Box): Phaser.GameObjects.Container {
+    createBox(box: Box): Phaser.GameObjects.Container{
         const container = this.add.container(box.x, box.y);
-
-        const rectangle = this.add.rectangle(
-            0, 0, 60, 60, 0x687789
-        );
-
-        rectangle.setStrokeStyle(3, 0xffffff);
-
-        const text = this.add.text(
-            0, 0, this.getBoxLabel(box),
-            {
-                fontSize: "18px",
-                color: "#ffffff",
-                align: "center"
-            }
-        );
-
-        text.setOrigin(0.5);
-
-        container.add([rectangle, text]);
+        const shape = this.add.graphics();
+        shape.fillStyle(0x8b5a2b);
+        shape.fillRoundedRect(-30,-30,60,60,6);
+        shape.lineStyle(4,0x4a2c16);
+        shape.strokeRoundedRect(-30,-30,60,60,6);
+        shape.lineStyle(2,0xc28b52);
+        shape.strokeRoundedRect(-24,-24,48,48,4);
+        shape.lineStyle(3,0x4a2c16);
+        shape.lineBetween(-30,0,30,0);
+        shape.lineBetween(0,-30,0,30);
+        shape.lineStyle(2,0xc28b52);
+        shape.lineBetween(-24,0,24,0);
+        shape.lineBetween(0,-24,0,24);
+        container.add(shape);
         container.setDepth(2);
-
         return container;
     }
 

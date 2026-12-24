@@ -10,6 +10,7 @@ import type { Player, Box, Elem, Direction } from "./game.ts";
 
 const SPEED = 220;
 
+
 type Selection = {
     element: Elem;
     controls: "wasd" | "arrows";

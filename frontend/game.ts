@@ -1,0 +1,408 @@
+
+export type Elem = 'rock' | 'paper' | 'scissors';
+export type Direction = '-y' | '+y' | '-x' | '+x';
+type Obj = 'empty' | 'life' | Elem;
+
+type Hitbox = {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+};
+
+export const ARENA_WIDTH = 1000;
+export const ARENA_HEIGHT = 3000;
+
+const DASH_DIST = 100;
+const ATTACK_RANGE = 35;
+const ATTACK_COOL = 2000;
+const DASH_COOL = 1500;
+const IMMUNE_DUR = 1000;
+
+export class Player {
+    id: number;
+    x: number;
+    y: number;
+    hitbox_width = 70;
+    hitbox_height = 50;
+    lives = 3;
+    immune_timer = 0;
+    element: Elem;
+    attack_timer = 0;
+    dash_timer = 0;
+
+    constructor(ele: Elem, id: number, x: number, y: number) {
+        this.id = id;
+        this.x = x;
+        this.y = y;
+        this.element = ele;
+        this.immune_timer = Date.now() + IMMUNE_DUR;
+    }
+
+    add_life() {
+        if (this.lives < 5) this.lives++;
+    }
+
+    get immune(): boolean {
+        return Date.now() < this.immune_timer;
+    }
+
+    take_damage(): boolean {
+        if (this.immune || this.lives <= 0) return false;
+
+        this.lives--;
+        this.immune_timer = Date.now() + IMMUNE_DUR;
+        return true;
+    }
+
+    move(dx: number, dy: number) {
+        this.x += dx;
+        this.y += dy;
+
+        this.x = Math.max(
+            this.hitbox_width / 2,
+            Math.min(ARENA_WIDTH - this.hitbox_width / 2, this.x)
+        );
+
+        this.y = Math.max(
+            this.hitbox_height / 2,
+            Math.min(ARENA_HEIGHT - this.hitbox_height / 2, this.y)
+        );
+    }
+
+    attack(dir: Direction): Hitbox | null {
+        if (Date.now() < this.attack_timer) return null;
+
+        this.attack_timer = Date.now() + ATTACK_COOL;
+
+        const halfW = this.hitbox_width / 2;
+        const halfH = this.hitbox_height / 2;
+
+        switch (dir) {
+            case '+x':
+                return {
+                    left: this.x + halfW,
+                    right: this.x + halfW + ATTACK_RANGE,
+                    top: this.y - 10,
+                    bottom: this.y + 10
+                };
+            case '-x':
+                return {
+                    left: this.x - halfW - ATTACK_RANGE,
+                    right: this.x - halfW,
+                    top: this.y - 10,
+                    bottom: this.y + 10
+                };
+            case '+y':
+                return {
+                    left: this.x - 10,
+                    right: this.x + 10,
+                    top: this.y + halfH,
+                    bottom: this.y + halfH + ATTACK_RANGE
+                };
+            case '-y':
+                return {
+                    left: this.x - 10,
+                    right: this.x + 10,
+                    top: this.y - halfH - ATTACK_RANGE,
+                    bottom: this.y - halfH
+                };
+        }
+    }
+
+    dash(dx: number, dy: number): boolean {
+        if (Date.now() < this.dash_timer || this.lives <= 0) {
+            return false;
+        }
+
+        this.dash_timer = Date.now() + DASH_COOL;
+        this.move(dx, dy);
+        return true;
+    }
+
+    get_hitbox(): Hitbox {
+        return {
+            left: this.x - this.hitbox_width / 2,
+            right: this.x + this.hitbox_width / 2,
+            top: this.y - this.hitbox_height / 2,
+            bottom: this.y + this.hitbox_height / 2
+        };
+    }
+
+    get_swept_hitbox(dx: number, dy: number): Hitbox {
+        const halfW = this.hitbox_width / 2;
+        const halfH = this.hitbox_height / 2;
+
+        return {
+            left: Math.min(this.x, this.x + dx) - halfW,
+            right: Math.max(this.x, this.x + dx) + halfW,
+            top: Math.min(this.y, this.y + dy) - halfH,
+            bottom: Math.max(this.y, this.y + dy) + halfH
+        };
+    }
+}
+
+export class Box {
+    id: number;
+    destroyed = false;
+    x: number;
+    y: number;
+    hitbox_width = 60;
+    hitbox_height = 60;
+    content: Obj;
+
+    constructor(x: number, y: number, id: number, content: Obj) {
+        this.id = id;
+        this.x = x;
+        this.y = y;
+        this.content = content;
+    }
+
+    destroy() {
+        this.destroyed = true;
+    }
+
+    get_hitbox(): Hitbox {
+        return {
+            left: this.x - this.hitbox_width / 2,
+            right: this.x + this.hitbox_width / 2,
+            top: this.y - this.hitbox_height / 2,
+            bottom: this.y + this.hitbox_height / 2
+        };
+    }
+}
+
+export type GameState = 'on' | 'over' | 'paused' | 'lobby';
+
+export class Game {
+    state: GameState = 'lobby';
+    players: Player[] = [];
+    boxes: Box[] = [];
+    winner: Player | null = null;
+
+    addPlayer(id: number, ele: Elem, x: number, y: number) {
+        const player = new Player(ele, id, x, y);
+        this.players.push(player);
+        return player;
+    }
+
+    addBox(id: number, content: Obj, x: number, y: number) {
+        const box = new Box(x, y, id, content);
+        this.boxes.push(box);
+        return box;
+    }
+
+    start_game() {
+        this.state = 'on';
+    }
+
+    pause_game() {
+        this.state = 'paused';
+    }
+
+    game_ends() {
+        this.state = 'over';
+    }
+
+    move_player(p: Player, dx: number, dy: number) {
+        if (this.state !== 'on' || p.lives <= 0) return;
+
+        p.move(dx, dy);
+        this.check_player_collisions();
+    }
+
+    remove_dead_players() {
+        const previousCount = this.players.length;
+        this.players = this.players.filter(p => p.lives > 0);
+
+        if (this.players.length < previousCount) {
+            this.check_game_over();
+        }
+    }
+
+    removeDestroyedBoxes() {
+        this.boxes = this.boxes.filter(b => !b.destroyed);
+    }
+
+    check_game_over() {
+        if (this.players.length <= 1) {
+            this.winner = this.players[0] ?? null;
+            this.state = 'over';
+        }
+    }
+
+    checkHitboxCollision(a: Hitbox, b: Hitbox): boolean {
+        return (
+            a.left < b.right &&
+            a.right > b.left &&
+            a.top < b.bottom &&
+            a.bottom > b.top
+        );
+    }
+
+    checkCollision(a: Player | Box, b: Player | Box): boolean {
+        return this.checkHitboxCollision(a.get_hitbox(), b.get_hitbox());
+    }
+
+    check_player_collisions() {
+        for (let i = 0; i < this.players.length; i++) {
+            for (let j = i + 1; j < this.players.length; j++) {
+                const p1 = this.players[i];
+                const p2 = this.players[j];
+
+                if (p1.lives <= 0 || p2.lives <= 0) continue;
+
+                if (this.checkCollision(p1, p2)) {
+                    this.resolveTouch(p1, p2);
+                }
+            }
+        }
+
+        this.remove_dead_players();
+    }
+
+    resolveTouch(p1: Player, p2: Player) {
+        if (p1.lives <= 0 || p2.lives <= 0) return;
+        if (p1.element === p2.element) return;
+
+        if (
+            (p1.element === 'paper' && p2.element === 'rock') ||
+            (p1.element === 'rock' && p2.element === 'scissors') ||
+            (p1.element === 'scissors' && p2.element === 'paper')
+        ) {
+            p2.take_damage();
+        } else {
+            p1.take_damage();
+        }
+    }
+
+    check_attack(p: Player, dir: Direction) {
+        if (this.state !== 'on') return;
+
+        const attackbox = p.attack(dir);
+        if (!attackbox) return;
+
+        for (const other of [...this.players]) {
+            if (p.id === other.id || other.lives <= 0) continue;
+
+            if (this.checkHitboxCollision(attackbox, other.get_hitbox())) {
+                this.resolveAttack(p, other);
+            }
+        }
+
+        for (const box of this.boxes) {
+            if (this.checkHitboxCollision(attackbox, box.get_hitbox())) {
+                box.destroy();
+            }
+        }
+
+        this.removeDestroyedBoxes();
+        this.remove_dead_players();
+    }
+
+    resolveAttack(p1: Player, p2: Player) {
+        if (p1.lives <= 0 || p2.lives <= 0) return;
+
+        if (
+            (p2.element === 'paper' && p1.element === 'rock') ||
+            (p2.element === 'rock' && p1.element === 'scissors') ||
+            (p2.element === 'scissors' && p1.element === 'paper')
+        ) {
+            return;
+        }
+
+        p2.take_damage();
+    }
+
+    dash_player(p: Player, dir: Direction) {
+        if (this.state !== 'on' || p.lives <= 0) return;
+        if (Date.now() < p.dash_timer) return;
+
+        let dx = 0;
+        let dy = 0;
+
+        switch (dir) {
+            case '+x': dx = DASH_DIST; break;
+            case '-x': dx = -DASH_DIST; break;
+            case '+y': dy = DASH_DIST; break;
+            case '-y': dy = -DASH_DIST; break;
+        }
+
+        const startX = p.x;
+        const startY = p.y;
+        const swept = p.get_swept_hitbox(dx, dy);
+
+        for (const other of [...this.players]) {
+            if (p.id === other.id || other.lives <= 0) continue;
+
+            if (this.checkHitboxCollision(swept, other.get_hitbox())) {
+                this.resolveTouch(p, other);
+            }
+
+            if (p.lives <= 0) break;
+        }
+
+        this.remove_dead_players();
+        if (p.lives <= 0) return;
+
+        if (!p.dash(dx, dy)) return;
+
+        const crossedBoxes = this.get_crossed_box(
+            p, startX, startY, p.x, p.y
+        );
+
+        for (const box of crossedBoxes) {
+            this.obtain_box_content(p, box);
+        }
+    }
+
+    get_crossed_box(
+        p: Player,
+        startX: number,
+        startY: number,
+        endX: number,
+        endY: number
+    ): Box[] {
+        const halfW = p.hitbox_width / 2;
+        const halfH = p.hitbox_height / 2;
+
+        const dashbox: Hitbox = {
+            left: Math.min(startX, endX) - halfW,
+            right: Math.max(startX, endX) + halfW,
+            top: Math.min(startY, endY) - halfH,
+            bottom: Math.max(startY, endY) + halfH
+        };
+
+        const crossed = this.boxes.filter(box =>
+            this.checkHitboxCollision(dashbox, box.get_hitbox())
+        );
+
+        if (startY === endY) {
+            crossed.sort((a, b) =>
+                (a.x - b.x) * Math.sign(endX - startX)
+            );
+        } else if (startX === endX) {
+            crossed.sort((a, b) =>
+                (a.y - b.y) * Math.sign(endY - startY)
+            );
+        }
+
+        return crossed;
+    }
+
+    obtain_box_content(p: Player, box: Box) {
+        if (box.content === 'empty') return;
+
+        if (box.content === 'life') {
+            if (p.lives < 5) {
+                p.add_life();
+                box.content = 'empty';
+            }
+            return;
+        }
+
+        const oldElement = p.element;
+        p.element = box.content;
+        box.content = oldElement;
+    }
+}

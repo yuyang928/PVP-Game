@@ -5,8 +5,8 @@ import { drawRock, drawRockFrame } from "./rock.js";
 import { drawPaper } from "./paper.js";
 import { drawScissors } from "./scissor.js";
 
-import { Game, ARENA_WIDTH, ARENA_HEIGHT } from "./game.ts";
-import type { Player, Box, Elem, Direction } from "./game.ts";
+import { Game, ARENA_WIDTH, ARENA_HEIGHT } from "../backend/game.ts";
+import type { Player, Box, Elem, Direction } from "../backend/game.ts";
 
 const SPEED = 220;
 
@@ -17,7 +17,7 @@ type Selection = {
 };
 
 type VisualPlayer = {
-    id: number;
+    id: string;
     element: Elem;
     graphics: any;
     label: Phaser.GameObjects.Text;
@@ -54,8 +54,8 @@ class ArenaScene extends Phaser.Scene {
 createGame() {
     this.createArena();
 
-    this.logic.addPlayer(1, selections[0].element, 300, 1500);
-    this.logic.addPlayer(2, selections[1].element, 700, 1500);
+    this.logic.addPlayer("1", selections[0].element, 300, 1500);
+    this.logic.addPlayer("2", selections[1].element, 700, 1500);
 
     this.visualPlayers = this.logic.players.map((player: Player, index: number) => {
         return this.createPlayer(player, selections[index]);
@@ -151,7 +151,7 @@ createGame() {
             "P" + player.id + " | Lives: " + player.lives,
             {
                 fontSize: "20px",
-                color: player.id === 1 ? "#94c4ff" : "#f1a1a1"
+                color: player.id === "1" ? "#94c4ff" : "#f1a1a1"
             }
         );
 
@@ -174,7 +174,7 @@ createGame() {
         };
     }
 
-    getLogicPlayer(id: number): Player | undefined {
+    getLogicPlayer(id: string): Player | undefined {
         return this.logic.players.find((p: Player) => p.id === id);
     }
 

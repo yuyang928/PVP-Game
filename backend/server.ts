@@ -2,6 +2,7 @@ import {createServer} from "node:http";
 import {Server} from "socket.io";
 import {Game,ARENA_WIDTH,ARENA_HEIGHT} from "./game";
 import type {Elem,Direction} from "./game";
+import { Bot } from "./botato";
 const httpServer=createServer();
 const io=new Server(httpServer,{
     cors:{origin:process.env.FRONTEND_ORIGIN||"*"}
@@ -16,6 +17,15 @@ type LobbyPlayer={
     ready:boolean;
 };
 let game=new Game();
+let bot: Bot | null = null;
+
+let botDecision = {
+    dx: 0,
+    dy: 0,
+    attack: null as Direction | null
+};
+
+let lastBotThink = 0;
 const slots:[LobbyPlayer|null,LobbyPlayer|null]=[null,null];
 const inputs=new Map<string,{dx:number,dy:number,time:number}>();
 function isDirection(dir:unknown):dir is Direction{
@@ -88,6 +98,8 @@ function startMatch(){
     game.addPlayer(slots[0].id,slots[0].element,300,1500);
     game.addPlayer(slots[1].id,slots[1].element,700,1500);
     spawnRandomBoxes(25);
+    bot = new Bot("bot-1", 500, 1200, "scissors");
+    game.players.push(bot);
     game.start_game();
     broadcastLobby();
     io.to("match").emit("matchStart",{
@@ -121,7 +133,6 @@ io.on("connection",socket=>{
         player.element=characters[(current+step+characters.length)%characters.length];
         broadcastLobby();
     });
-
     socket.on("setControls",(controls:unknown)=>{
         const player=getSlot();
         if(!player||player.ready||game.state!=="lobby")return;
@@ -169,15 +180,6 @@ io.on("connection",socket=>{
             game.dash_player(player,dir);
         }
     });
-    socket.on("restartGame",()=>{
-        if(!getSlot()||game.state!=="over")return;
-        game=new Game();
-        slots[0]=null;
-        slots[1]=null;
-        inputs.clear();
-        io.to("match").emit("restartLobby");
-        io.in("match").socketsLeave("match");
-    });    
     socket.on("disconnect",()=>{
         console.log("Player disconnected:",socket.id);
         inputs.delete(socket.id);
@@ -204,23 +206,61 @@ io.on("connection",socket=>{
         broadcastLobby();
     });
 });
-setInterval(()=>{
-    if(game.state==="on"){
-        for(const player of [...game.players]){
-            if(game.state!=="on")break;
-            const input=inputs.get(player.id);
-            if(!input||Date.now()-input.time>250)continue;
-            const {dx,dy}=input;
-            const length=Math.sqrt(dx*dx+dy*dy);
-            if(length===0)continue;
-            game.move_player(player,dx/length*SPEED*TICK/1000,dy/length*SPEED*TICK/1000);
-            game.remove_dead_players();
+setInterval(() => {
+    if (game.state === "on") {
+
+        // 1. Process human players.
+        for (const player of [...game.players]) {
+            if (game.state !== "on") break;
+
+            // Skip the bot.
+            if (player.id === bot?.id) continue;
+
+            const input = inputs.get(player.id);
+            if (!input || Date.now() - input.time > 250) continue;
+
+            const { dx, dy } = input;
+            const length = Math.sqrt(dx * dx + dy * dy);
+
+            if (length === 0) continue;
+
+            game.move_player(
+                player,
+                dx / length * SPEED * TICK / 1000,
+                dy / length * SPEED * TICK / 1000
+            );
         }
+
+        // 2. Process the bot once per tick.
+        if (game.state === "on" && bot && bot.lives > 0) {
+
+            // Make a new decision every 250ms.
+            if (Date.now() - lastBotThink >= 250) {
+                botDecision = bot.decide(game);
+                lastBotThink = Date.now();
+            }
+
+            // Move every server tick using the latest decision.
+            if (botDecision.dx !== 0 || botDecision.dy !== 0) {
+                game.move_player(
+                    bot,
+                    botDecision.dx * SPEED * TICK / 1000,
+                    botDecision.dy * SPEED * TICK / 1000
+                );
+            }
+
+            // Attack when the bot has a valid target.
+            if (botDecision.attack) {
+                game.check_attack(bot, botDecision.attack);
+            }
+        }
+
+        // 3. Remove dead players once after processing everyone.
+        game.remove_dead_players();
+
+        io.to("match").emit("gameState", getGameState());
     }
-    if(game.state!=="lobby"){
-        io.to("match").emit("gameState",getGameState());
-    }
-},TICK);
+}, TICK);
 const PORT=Number(process.env.PORT)||3000;
 httpServer.listen(PORT,"0.0.0.0",()=>{
     console.log(`Server listening on port ${PORT}`);

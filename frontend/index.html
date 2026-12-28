@@ -161,10 +161,31 @@ button:disabled{
     .character-icon{height:140px}
     .player{padding:15px}
 }
+#restart-button{
+    position:fixed;
+    bottom:15%;
+    left:50%;
+    transform:translateX(-50%);
+    z-index:20;
+    background:#ffffff;
+    color:#ffffff;
+    background:rgba(255,255,255,0.08);
+    border:2px solid rgba(255,255,255,0.3);
+    border-radius:10px;
+    padding:15px 35px;
+    font-size:20px;
+    letter-spacing:2px;
+    cursor:pointer;
+}
+#restart-button:hover{
+    background:rgba(255,255,255,0.2);
+}
+#restart-button[hidden]{display:none}
 </style>
 </head>
 <body>
 <div id="game-container"></div>
+<button id="restart-button" hidden>RESTART GAME</button>
 <div id="lobby">
     <h1>ROCK PAPER SCISSORS</h1>
     <div class="subtitle">ONLINE MULTIPLAYER</div>
@@ -447,6 +468,17 @@ socket.on("matchStart",async match=>{
         lobbyError="Game failed to load: "+error.message+". Reload to reconnect.";
         render();
     }
+});
+const restartButton=document.getElementById("restart-button");
+socket.on("gameState",state=>{
+    restartButton.hidden=state.state!=="over";
+});
+restartButton.addEventListener("click",()=>{
+    restartButton.disabled=true;
+    socket.emit("restartGame");
+});
+socket.on("restartLobby",()=>{
+    window.location.reload();
 });
 render();
 socket.connect();

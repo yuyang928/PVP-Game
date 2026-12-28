@@ -1,3 +1,4 @@
+
 import Phaser from "phaser";
 import {io} from "socket.io-client";
 import {drawRock,drawRockFrame} from "./rock.js";
@@ -5,6 +6,7 @@ import {drawPaper} from "./paper.js";
 import {drawScissors} from "./scissor.js";
 import type {Player,Box,Elem,Direction,GameState} from "../backend/game.ts";
 const SERVER_URL=(import.meta as ImportMeta&{env:{VITE_SERVER_URL?:string}}).env.VITE_SERVER_URL||`${window.location.protocol}//${window.location.hostname}:3000`;
+export const lobbySocket=io(SERVER_URL,{autoConnect:false,reconnection:false});
 const ATTACK_DURATION={rock:400,paper:320,scissors:240};
 type Selection={
     element:Elem;
@@ -17,6 +19,11 @@ type NetState={
     players:NetPlayer[];
     boxes:NetBox[];
     winner:{id:string}|null;
+};
+type MatchStart={
+    width:number;
+    height:number;
+    gameState:NetState;
 };
 type AttackEvent={
     id:string;
@@ -53,7 +60,7 @@ type VisualPlayer={
     angle:number;
 };
 class ArenaScene extends Phaser.Scene{
-    socket=io(SERVER_URL,{autoConnect:false,reconnection:false});
+    socket=lobbySocket;
     logic:NetState={
         state:"lobby",
         players:[],
@@ -61,6 +68,7 @@ class ArenaScene extends Phaser.Scene{
         winner:null
     };
     selection:Selection;
+    match:MatchStart;
     onGameReady?:()=>void;
     onGameError?:(error:unknown)=>void;
     visualPlayers:VisualPlayer[]=[];
@@ -72,9 +80,11 @@ class ArenaScene extends Phaser.Scene{
     lastMoveTime=-Infinity;
     lastDx=0;
     lastDy=0;
-    constructor(selection:Selection){
+    constructor(selection:Selection,match:MatchStart){
         super("Arena");
         this.selection=selection;
+        this.match=match;
+        this.logic=match.gameState;
     }
     create(){
         try{
@@ -84,7 +94,13 @@ class ArenaScene extends Phaser.Scene{
         }
     }
     createGame(){
-        this.statusText=this.add.text(0,0,"Connecting...",{
+        if(!this.socket.connected){
+            throw new Error("Disconnected from server");
+        }
+        this.createArena(this.match.width,this.match.height);
+        this.cameras.main.setBounds(0,0,this.match.width,this.match.height);
+        this.cameras.main.centerOn(this.match.width/2,this.match.height/2);
+        this.statusText=this.add.text(0,0,"Starting game...",{
             fontSize:"32px",
             color:"#ffffff",
             backgroundColor:"#202b3a",
@@ -93,41 +109,32 @@ class ArenaScene extends Phaser.Scene{
         this.statusText.setOrigin(0.5);
         this.statusText.setScrollFactor(0);
         this.statusText.setDepth(100);
-        this.socket.on("connect",()=>{
-            this.socket.emit("join",this.selection.element);
-        });
-        this.socket.on("joined",({width,height}:{width:number,height:number})=>{
-            try{
-                this.createArena(width,height);
-                this.cameras.main.setBounds(0,0,width,height);
-                this.cameras.main.centerOn(width/2,height/2);
-                this.hasJoined=true;
-                this.onGameReady?.();
-            }catch(error){
-                this.onGameError?.(error);
-            }
-        });
-        this.socket.on("gameState",(state:NetState)=>{
+        const receiveState=(state:NetState)=>{
             this.logic=state;
-        });
-        this.socket.on("attackAnimation",(data:AttackEvent)=>{
+        };
+        const receiveAttack=(data:AttackEvent)=>{
             this.startAttack(data);
-        });
-        this.socket.on("joinError",message=>{
-            this.onGameError?.(new Error(message));
-        });
-        this.socket.on("connect_error",error=>{
-            this.onGameError?.(error);
-        });
-        this.socket.on("disconnect",()=>{
+        };
+        const disconnected=()=>{
             this.connectionLost=true;
-            if(!this.hasJoined){
-                this.onGameError?.(new Error("Disconnected from server"));
-            }
-        });
-        this.events.once("shutdown",()=>this.socket.disconnect());
-        this.events.once("destroy",()=>this.socket.disconnect());
-        this.socket.connect();
+        };
+        this.socket.on("gameState",receiveState);
+        this.socket.on("attackAnimation",receiveAttack);
+        this.socket.on("disconnect",disconnected);
+        const cleanup=()=>{
+            this.socket.off("gameState",receiveState);
+            this.socket.off("attackAnimation",receiveAttack);
+            this.socket.off("disconnect",disconnected);
+            this.socket.disconnect();
+        };
+        this.events.once("shutdown",cleanup);
+        this.events.once("destroy",cleanup);
+        this.hasJoined=true;
+        this.syncPlayers(0);
+        this.syncBoxes();
+        this.updateCamera();
+        this.updateStatus();
+        this.onGameReady?.();
     }
     createArena(width:number,height:number){
         const grid=this.add.graphics();
@@ -616,6 +623,7 @@ class ArenaScene extends Phaser.Scene{
         this.statusText.setVisible(true);
     }
     updateStatus(){
+        if(!this.statusText)return;
         const camera=this.cameras.main;
         this.statusText.setPosition(camera.centerX,camera.centerY);
         this.statusText.setScale(1/camera.zoom);
@@ -653,11 +661,8 @@ class ArenaScene extends Phaser.Scene{
         this.updateStatus();
     }
 }
-export function startGame(chosenPlayers:Selection[]):Promise<Phaser.Game>{
-    if(chosenPlayers.length===0||chosenPlayers.length>2){
-        return Promise.reject(new Error("Select a character"));
-    }
-    const scene=new ArenaScene(chosenPlayers[0]);
+export function startGame(selection:Selection,match:MatchStart):Promise<Phaser.Game>{
+    const scene=new ArenaScene(selection,match);
     let game:Phaser.Game|undefined;
     return new Promise<Phaser.Game>((resolve,reject)=>{
         scene.onGameReady=()=>resolve(scene.game);

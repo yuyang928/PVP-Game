@@ -1,395 +1,205 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>PVP Game</title>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        html, body {
-            margin: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #202b3a;
-            color: white;
-            font-family: Arial, sans-serif;
-        }
-
-        #lobby {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 30px;
-            background: #202b3a;
-            overflow-y: auto;
-            z-index: 10;
-        }
-
-        #lobby[hidden] {
-            display: none;
-        }
-
-        h1 {
-            text-align: center;
-        }
-
-        .players {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 30px;
-        }
-
-        .card {
-            width: min(320px, 85vw);
-            padding: 25px;
-            background: #354659;
-            border: 3px solid #8992a0;
-            border-radius: 15px;
-            text-align: center;
-        }
-
-        .icon {
-            font-size: 90px;
-            margin: 20px;
-        }
-
-        button {
-            background: #505967;
-            color: white;
-            border: 1px solid #8992a0;
-            border-radius: 8px;
-            padding: 12px;
-            margin: 5px;
-            font-size: 16px;
-            cursor: pointer;
-        }
-
-        button:hover:not(:disabled) {
-            background: #697381;
-        }
-
-        button:disabled {
-            opacity: 0.5;
-            cursor: default;
-        }
-
-        .ready {
-            border-color: #65d58c;
-        }
-
-        .status {
-            font-weight: bold;
-            color: #f0bf75;
-        }
-
-        .ready .status {
-            color: #65d58c;
-        }
-
-        #instructions {
-            text-align: center;
-            margin: 25px;
-        }
-
-        #error {
-            color: #ff9999;
-            text-align: center;
-            white-space: pre-wrap;
-        }
-
-        #game-container {
-            width: 100vw;
-            height: 100dvh;
-        }
-
-        canvas {
-            display: block;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Rock Paper Scissors</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#121923;color:white;font-family:Arial,sans-serif;overflow:hidden}
+#game-container{position:fixed;inset:0}
+#lobby{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#121923;padding:20px;overflow:auto}
+#lobby[hidden]{display:none}
+h1{font-size:clamp(26px,5vw,48px);margin:0 0 8px;text-align:center;letter-spacing:3px}
+.subtitle{color:#8992a0;margin-bottom:30px;letter-spacing:3px;text-align:center}
+.players{display:flex;gap:25px;width:100%;max-width:850px}
+.player{flex:1;min-width:0;background:#202b3a;border:3px solid #354659;border-radius:16px;padding:25px;text-align:center}
+.player.mine{border-color:#83b9ff}
+.player.ready{border-color:#69c894}
+.player h2{font-size:20px;margin:0 0 15px}
+.identity{color:#aab6c5;font-size:14px}
+.character-icon{font-size:clamp(55px,10vw,110px);height:150px;display:flex;align-items:center;justify-content:center}
+.selection{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:25px}
+.character-name{font-size:clamp(14px,2vw,20px);font-weight:bold}
+button{background:#354659;color:white;border:2px solid #52657d;border-radius:8px;padding:12px;cursor:pointer;font-size:15px;font-weight:bold}
+button:hover:not(:disabled){background:#52657d}
+button:disabled{opacity:.4;cursor:not-allowed}
+.controls{display:flex;gap:10px;justify-content:center;margin:10px 0 20px}
+.control.active{background:#4779b5;border-color:#94c4ff}
+.ready-button{width:100%;background:#357b55;border-color:#69c894;padding:15px}
+.ready-button:disabled{opacity:.6}
+.player-status{color:#aab6c5;min-height:20px;margin:15px 0 0;font-size:14px}
+#status{margin-top:25px;background:#202b3a;padding:18px;border-radius:10px;width:100%;max-width:850px;text-align:center;font-size:17px}
+#connection{font-size:13px;color:#8992a0;margin-top:15px}
+@media(max-width:650px){
+    .players{gap:10px}
+    .player{padding:12px}
+    .character-icon{height:100px}
+    .controls{flex-direction:column}
+    button{padding:8px}
+    .player h2{font-size:16px}
+}
+</style>
 </head>
-
 <body>
-
-    <div id="lobby">
-
-        <h1>ROCK PAPER SCISSORS</h1>
-
-        <div class="players">
-
-            <div class="card" id="card0">
-
-                <h2>PLAYER 1</h2>
-
-                <div class="icon" id="icon0"></div>
-
-                <h2 id="name0"></h2>
-
-                <button id="previous0">◀</button>
-                <button id="next0">▶</button>
-
-                <p id="controls0"></p>
-
-                <button id="ready0">READY</button>
-
-                <p class="status" id="status0"></p>
-
+<div id="game-container"></div>
+<div id="lobby">
+    <h1>ROCK PAPER SCISSORS</h1>
+    <div class="subtitle">ONLINE MULTIPLAYER</div>
+    <div class="players">
+        <div class="player" id="player0">
+            <h2>PLAYER 1</h2>
+            <div class="identity">Waiting for player</div>
+            <div class="character-icon">?</div>
+            <div class="selection">
+                <button class="previous">❮</button>
+                <div class="character-name">Empty slot</div>
+                <button class="next">❯</button>
             </div>
-
-            <div class="card" id="card1">
-
-                <h2>PLAYER 2</h2>
-
-                <div class="icon" id="icon1"></div>
-
-                <h2 id="name1"></h2>
-
-                <button id="previous1">◀</button>
-                <button id="next1">▶</button>
-
-                <p id="controls1"></p>
-
-                <button id="ready1">READY</button>
-
-                <p class="status" id="status1"></p>
-
+            <div>CONTROLS</div>
+            <div class="controls">
+                <button class="control" data-controls="wasd">WASD</button>
+                <button class="control" data-controls="arrows">ARROWS</button>
             </div>
-
+            <button class="ready-button">READY</button>
+            <div class="player-status">Disconnected</div>
         </div>
-
-        <button id="swap">SWAP KEYBOARD CONTROLS</button>
-
-        <p id="instructions"></p>
-
-        <p id="error"></p>
-
+        <div class="player" id="player1">
+            <h2>PLAYER 2</h2>
+            <div class="identity">Waiting for player</div>
+            <div class="character-icon">?</div>
+            <div class="selection">
+                <button class="previous">❮</button>
+                <div class="character-name">Empty slot</div>
+                <button class="next">❯</button>
+            </div>
+            <div>CONTROLS</div>
+            <div class="controls">
+                <button class="control" data-controls="wasd">WASD</button>
+                <button class="control" data-controls="arrows">ARROWS</button>
+            </div>
+            <button class="ready-button">READY</button>
+            <div class="player-status">Disconnected</div>
+        </div>
     </div>
-
-    <div id="game-container"></div>
-
-    <script type="module">
-
-        const characters = [
-            "rock",
-            "paper",
-            "scissors"
-        ];
-        const characterNames = {
-            rock: "Rock-and-Rolled",
-            paper: "Paper-the-Reaper",
-            scissors: "Scissor-Says"
-        };
-
-        const icons = ["🪨", "📄", "✂️"];
-
-        const players = [
-            {
-                characterIndex: 0,
-                controls: "wasd",
-                ready: false
-            },
-            {
-                characterIndex: 2,
-                controls: "arrows",
-                ready: false
-            }
-        ];
-
-        let starting = false;
-        let started = false;
-
-        function render() {
-
-            players.forEach((player, i) => {
-
-                document.getElementById(`icon${i}`)
-                    .textContent = icons[player.characterIndex];
-
-                document.getElementById(`name${i}`)
-                       .textContent =
-                     characterNames[characters[player.characterIndex]];  
-
-                document.getElementById(`controls${i}`)
-                    .textContent = player.controls === "wasd"
-                        ? "Controls: W A S D"
-                        : "Controls: ↑ ← ↓ →";
-
-                document.getElementById(`status${i}`)
-                    .textContent =
-                        player.ready ? "READY" : "NOT READY";
-
-                document.getElementById(`card${i}`)
-                    .classList.toggle("ready", player.ready);
-
-                document.getElementById(`previous${i}`)
-                    .disabled = player.ready || starting;
-
-                document.getElementById(`next${i}`)
-                    .disabled = player.ready || starting;
-
-                document.getElementById(`ready${i}`)
-                    .disabled = player.ready || starting;
-            });
-
-            document.getElementById("swap").disabled =
-                players.some(p => p.ready) || starting;
-
-            const nextPlayer = players.findIndex(p => !p.ready);
-
-            document.getElementById("instructions").textContent =
-                nextPlayer === -1
-                    ? "Both players ready — loading game"
-                    : `Player ${nextPlayer + 1}: Press ENTER to confirm`;
-        }
-
-        function changeCharacter(i, direction) {
-
-            if (players[i].ready || starting || started) return;
-
-            players[i].characterIndex = (
-                players[i].characterIndex +
-                direction +
-                characters.length
-            ) % characters.length;
-
-            render();
-        }
-
-        function confirmPlayer(i) {
-
-            if (players[i].ready || starting || started) return;
-
-            players[i].ready = true;
-
-            render();
-
-            if (players.every(p => p.ready)) {
-                launchGame();
-            }
-        }
-
-        async function launchGame() {
-
-            if (starting || started) return;
-
-            starting = true;
-
-            document.getElementById("error").textContent = "";
-
-            render();
-
-            try {
-
-                const { startGame } = await import("./frontend.ts");
-
-                const selections = players.map(player => ({
-                    element: characters[player.characterIndex],
-                    controls: player.controls
-                }));
-
-                await startGame(selections);
-
-                started = true;
-
-                document.getElementById("lobby").hidden = true;
-
-            } catch (error) {
-
-                console.error(error);
-
-                document.getElementById("error").textContent =
-                    "Game failed to load: " + error.message;
-
-                players.forEach(player => {
-                    player.ready = false;
-                });
-
-                starting = false;
-
-                render();
-            }
-        }
-
-        for (let i = 0; i < 2; i++) {
-
-            document.getElementById(`previous${i}`)
-                .onclick = () => changeCharacter(i, -1);
-
-            document.getElementById(`next${i}`)
-                .onclick = () => changeCharacter(i, 1);
-
-            document.getElementById(`ready${i}`)
-                .onclick = () => confirmPlayer(i);
-        }
-
-        document.getElementById("swap").onclick = () => {
-
-            if (players.some(p => p.ready)) return;
-
-            const temp = players[0].controls;
-
-            players[0].controls = players[1].controls;
-            players[1].controls = temp;
-
-            render();
-        };
-
-        window.addEventListener("keydown", event => {
-
-            if (starting || started) return;
-
-            const key = event.key.toLowerCase();
-
-            if (![
-                "a",
-                "d",
-                "arrowleft",
-                "arrowright",
-                "enter"
-            ].includes(key)) return;
-
-            event.preventDefault();
-
-            if (event.repeat) return;
-
-            if (key === "enter") {
-
-                const i = players.findIndex(p => !p.ready);
-
-                if (i !== -1) confirmPlayer(i);
-
-                return;
-            }
-
-            players.forEach((player, i) => {
-
-                if (player.controls === "wasd") {
-
-                    if (key === "a") changeCharacter(i, -1);
-                    if (key === "d") changeCharacter(i, 1);
-
-                } else {
-
-                    if (key === "arrowleft") changeCharacter(i, -1);
-                    if (key === "arrowright") changeCharacter(i, 1);
-                }
-            });
-
-        }, true);
-
-        render();
-
-    </script>
-
+    <div id="status">Connecting to server...</div>
+    <div id="connection">Connecting...</div>
+</div>
+<script type="module">
+import {lobbySocket as socket,startGame} from "./frontend.ts";
+const characters={
+    rock:{name:"Rock-and-Rolled",icon:"🪨"},
+    paper:{name:"Paper-the-Reaper",icon:"📄"},
+    scissors:{name:"Scissor-Says",icon:"✂️"}
+};
+const lobby=document.getElementById("lobby");
+const status=document.getElementById("status");
+const connection=document.getElementById("connection");
+const cards=[
+    document.getElementById("player0"),
+    document.getElementById("player1")
+];
+let lobbyState={
+    slots:[null,null],
+    state:"lobby"
+};
+let launching=false;
+function render(){
+    cards.forEach((card,index)=>{
+        const player=lobbyState.slots[index];
+        const mine=!!player&&player.id===socket.id;
+        const editable=mine&&!player.ready&&!launching&&lobbyState.state==="lobby";
+        card.classList.toggle("mine",mine);
+        card.classList.toggle("ready",!!player?.ready);
+        card.querySelector(".identity").textContent=player?(mine?"YOU":"OPPONENT"):"Waiting for player";
+        card.querySelector(".character-icon").textContent=player?characters[player.element].icon:"?";
+        card.querySelector(".character-name").textContent=player?characters[player.element].name:"Empty slot";
+        card.querySelector(".previous").disabled=!editable;
+        card.querySelector(".next").disabled=!editable;
+        card.querySelectorAll(".control").forEach(button=>{
+            button.disabled=!editable;
+            button.classList.toggle("active",button.dataset.controls===player?.controls);
+        });
+        const readyButton=card.querySelector(".ready-button");
+        readyButton.disabled=!mine||launching||lobbyState.state!=="lobby";
+        readyButton.textContent=player?.ready?(mine?"CANCEL READY":"READY"):mine?"READY":"NOT READY";
+        card.querySelector(".player-status").textContent=!player?"Disconnected":player.ready?"Ready to play":"Choosing character...";
+    });
+    if(launching||lobbyState.state==="on"){
+        status.textContent="Starting game...";
+    }else if(!socket.connected){
+        status.textContent="Connecting to server...";
+    }else if(lobbyState.slots.filter(Boolean).length<2){
+        status.textContent="Cannot start — another player must join.";
+    }else if(lobbyState.slots.every(p=>p?.ready)){
+        status.textContent="Both players ready!";
+    }else{
+        const waiting=lobbyState.slots.map((p,i)=>p&&!p.ready?i+1:null).filter(Boolean);
+        status.textContent="Waiting for Player "+waiting.join(" and Player ")+" to be ready...";
+    }
+}
+cards.forEach((card,index)=>{
+    card.querySelector(".previous").addEventListener("click",()=>{
+        socket.emit("cycleCharacter",-1);
+    });
+    card.querySelector(".next").addEventListener("click",()=>{
+        socket.emit("cycleCharacter",1);
+    });
+    card.querySelectorAll(".control").forEach(button=>{
+        button.addEventListener("click",()=>{
+            socket.emit("setControls",button.dataset.controls);
+        });
+    });
+    card.querySelector(".ready-button").addEventListener("click",()=>{
+        const player=lobbyState.slots[index];
+        if(!player||player.id!==socket.id)return;
+        socket.emit("ready",!player.ready);
+    });
+});
+socket.on("connect",()=>{
+    connection.textContent="Connected to server";
+    render();
+});
+socket.on("lobbyState",state=>{
+    lobbyState=state;
+    render();
+});
+socket.on("lobbyError",message=>{
+    status.textContent=message;
+    connection.textContent="Unable to join";
+});
+socket.on("connect_error",error=>{
+    status.textContent="Connection failed: "+error.message;
+    connection.textContent="Disconnected";
+});
+socket.on("disconnect",()=>{
+    if(!launching){
+        connection.textContent="Disconnected";
+        status.textContent="Disconnected from server. Reload to reconnect.";
+        cards.forEach(card=>{
+            card.querySelectorAll("button").forEach(button=>button.disabled=true);
+        });
+    }
+});
+socket.on("matchStart",async match=>{
+    if(launching)return;
+    const player=match.slots.find(p=>p?.id===socket.id);
+    if(!player)return;
+    launching=true;
+    render();
+    try{
+        await startGame({
+            element:player.element,
+            controls:player.controls
+        },match);
+        lobby.hidden=true;
+    }catch(error){
+        status.textContent="Game failed to load: "+error.message;
+        launching=false;
+    }
+});
+render();
+socket.connect();
+</script>
 </body>
-
 </html>

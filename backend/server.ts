@@ -1,46 +1,112 @@
-// backend/server.ts
-
 import {createServer} from "node:http";
 import {Server} from "socket.io";
 import {Game,ARENA_WIDTH,ARENA_HEIGHT} from "./game";
-import type {Direction} from "./game.ts";
+import type {Elem,Direction} from "./game.ts";
 const httpServer=createServer();
 const io=new Server(httpServer,{
     cors:{origin:process.env.FRONTEND_ORIGIN||"*"}
 });
 const SPEED=220;
 const TICK=50;
+const characters:Elem[]=["rock","paper","scissors"];
+type LobbyPlayer={
+    id:string;
+    element:Elem;
+    controls:"wasd"|"arrows";
+    ready:boolean;
+};
 let game=new Game();
-const joined=new Set<string>();
+const slots:[LobbyPlayer|null,LobbyPlayer|null]=[null,null];
 const inputs=new Map<string,{dx:number,dy:number,time:number}>();
 function isDirection(dir:unknown):dir is Direction{
     return dir==="+x"||dir==="-x"||dir==="+y"||dir==="-y";
 }
+function broadcastLobby(){
+    io.to("match").emit("lobbyState",{
+        slots,
+        state:game.state
+    });
+}
+function getGameState(){
+    return{
+        state:game.state,
+        players:game.players.map(p=>({
+            id:p.id,
+            x:p.x,
+            y:p.y,
+            element:p.element,
+            lives:p.lives,
+            immune:p.immune
+        })),
+        boxes:game.boxes.map(b=>({
+            id:b.id,
+            x:b.x,
+            y:b.y
+        })),
+        winner:game.winner?{id:game.winner.id}:null
+    };
+}
+function startMatch(){
+    if(game.state!=="lobby")return;
+    if(!slots[0]||!slots[1])return;
+    if(!slots[0].ready||!slots[1].ready)return;
+    game.addPlayer(slots[0].id,slots[0].element,300,1500);
+    game.addPlayer(slots[1].id,slots[1].element,700,1500);
+    game.addBox(1,"rock",450,1300);
+    game.addBox(2,"paper",550,1700);
+    game.addBox(3,"life",300,1900);
+    game.addBox(4,"scissors",700,1200);
+    game.addBox(5,"empty",500,2100);
+    game.start_game();
+    broadcastLobby();
+    io.to("match").emit("matchStart",{
+        width:ARENA_WIDTH,
+        height:ARENA_HEIGHT,
+        slots,
+        gameState:getGameState()
+    });
+}
 io.on("connection",socket=>{
     console.log("Player connected:",socket.id);
-    socket.on("join",(element:unknown)=>{
-        if(element!=="rock"&&element!=="paper"&&element!=="scissors")return;
-        if(joined.has(socket.id))return;
-        if(joined.size>=2||game.state!=="lobby"){
-            socket.emit("joinError","Game is full or already started");
-            return;
-        }
-        const x=joined.size===0?300:700;
-        game.addPlayer(socket.id,element,x,1500);
-        joined.add(socket.id);
-        socket.join("match");
-        if(joined.size===2){
-            game.addBox(1,"rock",450,1300);
-            game.addBox(2,"paper",550,1700);
-            game.addBox(3,"life",300,1900);
-            game.addBox(4,"scissors",700,1200);
-            game.addBox(5,"empty",500,2100);
-            game.start_game();
-        }
-        socket.emit("joined",{width:ARENA_WIDTH,height:ARENA_HEIGHT});
+    const index=slots.findIndex(p=>p===null);
+    if(index===-1||game.state!=="lobby"){
+        socket.emit("lobbyError","Game is full or already started");
+        return;
+    }
+    slots[index]={
+        id:socket.id,
+        element:index===0?"rock":"paper",
+        controls:"wasd",
+        ready:false
+    };
+    socket.join("match");
+    const getSlot=()=>slots.find(p=>p?.id===socket.id);
+    broadcastLobby();
+    socket.on("cycleCharacter",(step:unknown)=>{
+        const player=getSlot();
+        if(!player||player.ready||game.state!=="lobby")return;
+        if(step!==1&&step!==-1)return;
+        const current=characters.indexOf(player.element);
+        player.element=characters[(current+step+characters.length)%characters.length];
+        broadcastLobby();
+    });
+    socket.on("setControls",(controls:unknown)=>{
+        const player=getSlot();
+        if(!player||player.ready||game.state!=="lobby")return;
+        if(controls!=="wasd"&&controls!=="arrows")return;
+        player.controls=controls;
+        broadcastLobby();
+    });
+    socket.on("ready",(ready:unknown)=>{
+        const player=getSlot();
+        if(!player||game.state!=="lobby")return;
+        if(typeof ready!=="boolean")return;
+        player.ready=ready;
+        broadcastLobby();
+        startMatch();
     });
     socket.on("move",(dx:number,dy:number)=>{
-        if(!joined.has(socket.id))return;
+        if(!getSlot()||game.state!=="on")return;
         if(![-1,0,1].includes(dx)||![-1,0,1].includes(dy))return;
         inputs.set(socket.id,{dx,dy,time:Date.now()});
     });
@@ -74,10 +140,27 @@ io.on("connection",socket=>{
     socket.on("disconnect",()=>{
         console.log("Player disconnected:",socket.id);
         inputs.delete(socket.id);
-        if(!joined.delete(socket.id))return;
+        const position=slots.findIndex(p=>p?.id===socket.id);
+        if(position===-1)return;
+        slots[position]=null;
         game.players=game.players.filter(p=>p.id!==socket.id);
-        if(game.state==="on")game.check_game_over();
-        if(joined.size===0)game=new Game();
+        if(game.state==="on"){
+            game.check_game_over();
+        }
+        if(game.state==="lobby"){
+            if(!slots[0]&&slots[1]){
+                slots[0]=slots[1];
+                slots[1]=null;
+            }
+            for(const player of slots){
+                if(player)player.ready=false;
+            }
+        }
+        if(!slots[0]&&!slots[1]){
+            game=new Game();
+            inputs.clear();
+        }
+        broadcastLobby();
     });
 });
 setInterval(()=>{
@@ -93,23 +176,9 @@ setInterval(()=>{
             game.remove_dead_players();
         }
     }
-    io.to("match").emit("gameState",{
-        state:game.state,
-        players:game.players.map(p=>({
-            id:p.id,
-            x:p.x,
-            y:p.y,
-            element:p.element,
-            lives:p.lives,
-            immune:p.immune
-        })),
-        boxes:game.boxes.map(b=>({
-            id:b.id,
-            x:b.x,
-            y:b.y
-        })),
-        winner:game.winner?{id:game.winner.id}:null
-    });
+    if(game.state!=="lobby"){
+        io.to("match").emit("gameState",getGameState());
+    }
 },TICK);
 const PORT=Number(process.env.PORT)||3000;
 httpServer.listen(PORT,"0.0.0.0",()=>{

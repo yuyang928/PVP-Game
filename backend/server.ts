@@ -180,6 +180,15 @@ io.on("connection",socket=>{
             game.dash_player(player,dir);
         }
     });
+        socket.on("restartGame",()=>{
+        if(!getSlot()||game.state!=="over")return;
+        game=new Game();
+        slots[0]=null;
+        slots[1]=null;
+        inputs.clear();
+        io.to("match").emit("restartLobby");
+        io.in("match").socketsLeave("match");
+    });    
     socket.on("disconnect",()=>{
         console.log("Player disconnected:",socket.id);
         inputs.delete(socket.id);

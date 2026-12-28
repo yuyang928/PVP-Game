@@ -53,6 +53,8 @@ type VisualPlayer={
     keys:Keys|null;
     attackKey:Phaser.Input.Keyboard.Key|null;
     dashKey:Phaser.Input.Keyboard.Key|null;
+    attackHint:Phaser.GameObjects.Text|null;
+    dashHint:Phaser.GameObjects.Text|null;
     facing:Direction;
     runTime:number;
     scaleX:number;
@@ -194,6 +196,25 @@ class ArenaScene extends Phaser.Scene{
         });
         label.setOrigin(0.5);
         label.setDepth(10);
+        let attackHint:Phaser.GameObjects.Text|null=null;
+        let dashHint:Phaser.GameObjects.Text|null=null;
+        if(local){
+            const wasd=this.selection.controls==="wasd";
+            attackHint=this.add.text(player.x-65,player.y-115,wasd?"[F] Attack":"[/] Attack",{
+                fontSize:"15px",
+                color:"#ffffff"
+            });
+            dashHint=this.add.text(player.x+65,player.y-115,wasd?"[SPACE] Dash":"[ENTER] Dash",{
+                fontSize:"15px",
+                color:"#ffffff"
+            });
+            attackHint.setOrigin(0.5);
+            dashHint.setOrigin(0.5);
+            attackHint.setAlpha(0.3);
+            dashHint.setAlpha(0.3);
+            attackHint.setDepth(11);
+            dashHint.setDepth(11);
+        }
         return{
             id:player.id,
             element:player.element,
@@ -202,6 +223,8 @@ class ArenaScene extends Phaser.Scene{
             keys,
             attackKey,
             dashKey,
+            attackHint,
+            dashHint,
             facing:"-y",
             runTime:0,
             scaleX:character.scaleX,
@@ -239,11 +262,19 @@ class ArenaScene extends Phaser.Scene{
         }
         if(Phaser.Input.Keyboard.JustDown(visual.attackKey)){
             this.socket.emit("attack",visual.facing);
+            if(visual.attackHint){
+                visual.attackHint.destroy();
+                visual.attackHint=null;
+            }
         }
-        if(Phaser.Input.Keyboard.JustDown(visual.dashKey)){
-            this.socket.emit("dash",visual.facing);
+    if(Phaser.Input.Keyboard.JustDown(visual.dashKey)){
+        this.socket.emit("dash",visual.facing);
+        if(visual.dashHint){
+            visual.dashHint.destroy();
+            visual.dashHint=null;
         }
     }
+}
     startAttack(data:AttackEvent){
         const graphics=this.add.graphics();
         graphics.setPosition(data.x,data.y);
@@ -538,6 +569,8 @@ class ArenaScene extends Phaser.Scene{
             if(!player){
                 visual.graphics.destroy();
                 visual.label.destroy();
+                visual.attackHint?.destroy();
+                visual.dashHint?.destroy();
                 continue;
             }
             if(visual.element!==player.element){
@@ -563,6 +596,8 @@ class ArenaScene extends Phaser.Scene{
             visual.label.setPosition(visual.graphics.x,visual.graphics.y-85);
             visual.label.setText((player.id===this.socket.id?"You":"Opponent")+" | Lives: "+player.lives);
             visual.graphics.setAlpha(player.immune?0.5:1);
+            visual.attackHint?.setPosition(visual.graphics.x-65,visual.graphics.y-115);
+            visual.dashHint?.setPosition(visual.graphics.x+65,visual.graphics.y-115);
         }
         this.visualPlayers=this.visualPlayers.filter(v=>this.getLogicPlayer(v.id)!==undefined);
     }

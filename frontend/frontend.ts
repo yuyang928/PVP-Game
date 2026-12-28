@@ -267,7 +267,7 @@ class ArenaScene extends Phaser.Scene{
         }else if(t<0.5){
             extension=70;
         }else{
-            extension=70*(1-Phaser.Math.Easing.Quad.In((t-0.5)/0.5));
+            extension=70*(1-Phaser.Math.Easing.Quadratic.In((t-0.5)/0.5));
         }
         const reach=offset+extension;
         const fist=[

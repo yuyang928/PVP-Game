@@ -2,7 +2,7 @@
 
 import {createServer} from "node:http";
 import {Server} from "socket.io";
-import {Game,ARENA_WIDTH,ARENA_HEIGHT} from "./game.ts";
+import {Game,ARENA_WIDTH,ARENA_HEIGHT} from "./game";
 import type {Direction} from "./game.ts";
 const httpServer=createServer();
 const io=new Server(httpServer,{

@@ -1,5 +1,4 @@
 
-
 function drawCurvedShape(graphics, start, curves) {
     const points = [{ x: start[0], y: start[1] }];
 

@@ -1,7 +1,7 @@
 import {createServer} from "node:http";
 import {Server} from "socket.io";
 import {Game,ARENA_WIDTH,ARENA_HEIGHT} from "./game";
-import type {Elem,Direction} from "./game.ts";
+import type {Elem,Direction} from "./game";
 const httpServer=createServer();
 const io=new Server(httpServer,{
     cors:{origin:process.env.FRONTEND_ORIGIN||"*"}
@@ -26,6 +26,41 @@ function broadcastLobby(){
         slots,
         state:game.state
     });
+}
+
+function spawnRandomBoxes(n:number) {
+    const CELL_SIZE = 60;
+
+    const rows = Math.floor(ARENA_HEIGHT / CELL_SIZE);
+    const cols = Math.floor(ARENA_WIDTH / CELL_SIZE);
+
+    const contents = ["rock", "paper", "scissors", "life"] as const;
+
+    const availableCells: { row: number; col: number }[] = [];
+
+    for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+            availableCells.push({ row, col });
+        }
+    }
+
+    for (let i = availableCells.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [availableCells[i], availableCells[j]] =
+            [availableCells[j], availableCells[i]];
+    }
+    for (let k = 0; k <n; k++) {
+        const cell = availableCells[k];
+
+        const x = cell.col * CELL_SIZE + CELL_SIZE / 2;
+        const y = cell.row * CELL_SIZE + CELL_SIZE / 2;
+
+        const content = contents[
+            Math.floor(Math.random() * contents.length)
+        ];
+
+        game.addBox(k + 1, content, x, y);
+    }
 }
 function getGameState(){
     return{
@@ -52,11 +87,7 @@ function startMatch(){
     if(!slots[0].ready||!slots[1].ready)return;
     game.addPlayer(slots[0].id,slots[0].element,300,1500);
     game.addPlayer(slots[1].id,slots[1].element,700,1500);
-    game.addBox(1,"rock",450,1300);
-    game.addBox(2,"paper",550,1700);
-    game.addBox(3,"life",300,1900);
-    game.addBox(4,"scissors",700,1200);
-    game.addBox(5,"empty",500,2100);
+    spawnRandomBoxes(25);
     game.start_game();
     broadcastLobby();
     io.to("match").emit("matchStart",{

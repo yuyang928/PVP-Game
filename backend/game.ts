@@ -10,7 +10,7 @@ type Hitbox = {
     bottom: number;
 };
 
-export const ARENA_WIDTH = 1000;
+export const ARENA_WIDTH = 2400;
 export const ARENA_HEIGHT = 3000;
 
 const DASH_DIST = 100;
@@ -334,22 +334,42 @@ export class Game {
         p2.take_damage();
     }
 
+
     dash_player(p: Player, dir: Direction) {
         if (this.state !== 'on' || p.lives <= 0) return;
         if (Date.now() < p.dash_timer) return;
 
+    // Find the boxes that form a consecutive chain in this direction.
+        const chain = this.get_dash_box_chain(p, dir);
+
+    // If there are no boxes, use the normal dash distance.
+        const distance = chain.distance;
+
         let dx = 0;
         let dy = 0;
 
-        switch (dir) {
-            case '+x': dx = DASH_DIST; break;
-            case '-x': dx = -DASH_DIST; break;
-            case '+y': dy = DASH_DIST; break;
-            case '-y': dy = -DASH_DIST; break;
+    switch (dir) {
+        case '+x': dx = distance; break;
+        case '-x': dx = -distance; break;
+        case '+y': dy = distance; break;
+        case '-y': dy = -distance; break;
+    }
+
+    // Calculate the final position.
+        const targetX = p.x + dx;
+        const targetY = p.y + dy;
+
+    // Do not allow a dash that cannot finish inside the arena.
+        if (
+            targetX < p.hitbox_width / 2 ||
+            targetX > ARENA_WIDTH - p.hitbox_width / 2 ||
+            targetY < p.hitbox_height / 2 ||
+            targetY > ARENA_HEIGHT - p.hitbox_height / 2
+        ) {
+            return;
         }
 
-        const startX = p.x;
-        const startY = p.y;
+    // Check player collisions along the entire dash path.
         const swept = p.get_swept_hitbox(dx, dy);
 
         for (const other of [...this.players]) {
@@ -365,20 +385,15 @@ export class Game {
         this.remove_dead_players();
         if (p.lives <= 0) return;
 
+    // Execute the dash.
         if (!p.dash(dx, dy)) return;
 
-        const crossedBoxes = this.get_crossed_box(
-            p, startX, startY, p.x, p.y
-        );
-
-        for (const box of crossedBoxes) {
+    // Swap elements with every box in the chain, in order.
+        for (const box of chain.boxes) {
             this.obtain_box_content(p, box);
-
-            if (this.checkCollision(p, box)){
-                this.push_out_of_box(p, box, dir);
-            }
         }
     }
+
 
     push_out_of_box(p: Player, b: Box, dir: Direction){
         const halfW= p.hitbox_width /2;
@@ -400,10 +415,70 @@ export class Game {
         }
     }
     //deal with this later
-    push_out_of_boxes(p: Player, d: Direction){
-        for (const b of this.boxes){
-            if (!this.checkCollision(p, b)) continue;
-            this.push_out_of_box(p, b, d);
+    push_out_of_boxes(p: Player) {
+        let iterations = 0;
+        const MAX_ITERATIONS = 100;
+
+        while (iterations < MAX_ITERATIONS) {
+            let collisionFound = false;
+
+            for (const b of this.boxes) {
+                if (!this.checkCollision(p, b)) continue;
+
+                collisionFound = true;
+
+                const overlapX =
+                    Math.min(
+                        p.x + p.hitbox_width / 2,
+                        b.x + b.hitbox_width / 2
+                    ) -
+                    Math.max(
+                        p.x - p.hitbox_width / 2,
+                        b.x - b.hitbox_width / 2
+                    );
+
+                const overlapY =
+                    Math.min(
+                        p.y + p.hitbox_height / 2,
+                        b.y + b.hitbox_height / 2
+                    ) -
+                    Math.max(
+                        p.y - p.hitbox_height / 2,
+                        b.y - b.hitbox_height / 2
+                    );
+
+                if (overlapX < overlapY) {
+                   if (p.x < b.x) {
+                        p.x -= overlapX;
+                    } else {
+                        p.x += overlapX;
+                    }
+                } else {
+                    if (p.y < b.y) {
+                        p.y -= overlapY;
+                    } else {
+                        p.y += overlapY;
+                    }
+                }
+
+                p.x = Math.max(
+                    p.hitbox_width / 2,
+                    Math.min(ARENA_WIDTH - p.hitbox_width / 2, p.x)
+                );
+
+                p.y = Math.max(
+                    p.hitbox_height / 2,
+                    Math.min(ARENA_HEIGHT - p.hitbox_height / 2, p.y)
+                );
+            }
+
+            if (!collisionFound) return;
+
+            iterations++;
+        }
+
+        if (this.boxes.some(b => this.checkCollision(p, b))) {
+            throw new Error('Could not push player ${p.id} out of boxes');
         }
     }
 
@@ -440,6 +515,109 @@ export class Game {
 
         return crossed;
     }
+
+    
+    get_dash_box_chain(
+        p: Player,
+        dir: Direction
+    ): { boxes: Box[]; distance: number } {
+
+        const horizontal = dir === '+x' || dir === '-x';
+        const sign = (dir === '+x' || dir === '+y') ? 1 : -1;
+
+    // Dimensions along and perpendicular to the dash direction.
+        const halfAlong = horizontal
+            ? p.hitbox_width / 2
+            : p.hitbox_height / 2;
+
+        const halfAcross = horizontal
+            ? p.hitbox_height / 2
+            : p.hitbox_width / 2;
+
+        const startCenter = horizontal ? p.x : p.y;
+        const startLead = startCenter + sign * halfAlong;
+
+        const candidates = this.boxes
+            .map(box => {
+                const boxAlong = horizontal ? box.x : box.y;
+                const boxAcross = horizontal ? box.y : box.x;
+
+                const boxHalfAlong = horizontal
+                    ? box.hitbox_width / 2
+                    : box.hitbox_height / 2;
+
+                const boxHalfAcross = horizontal
+                    ? box.hitbox_height / 2
+                    : box.hitbox_width / 2;
+
+            // Distance from the player's leading edge
+            // to the near edge of this box.
+                const nearDistance =
+                    sign * (boxAlong - startLead) - boxHalfAlong;
+
+                const farDistance =
+                    nearDistance + boxHalfAlong * 2;
+
+            // Does the box overlap the player's dash lane?
+                const overlapsLane =
+                    Math.abs(boxAcross - (horizontal ? p.y : p.x))
+                    < halfAcross + boxHalfAcross;
+
+                return {
+                    box,
+                    nearDistance,
+                    farDistance,
+                    acrossDistance: Math.abs(
+                        boxAcross - (horizontal ? p.y : p.x)
+                    ),
+                    overlapsLane
+                };
+            })
+            .filter(item =>
+                item.overlapsLane && item.farDistance > 0
+            )
+            .sort((a, b) =>
+                a.nearDistance - b.nearDistance ||
+                a.acrossDistance - b.acrossDistance
+            );
+
+    // Find the first box within the normal dash distance.
+        const firstBox = candidates.find(
+            item => item.nearDistance <= DASH_DIST
+        );
+
+    // No box encountered: normal 100-pixel dash.
+        if (!firstBox) {
+            return {
+                boxes: [],
+                distance: DASH_DIST
+            };
+        }
+
+        const crossedBoxes: Box[] = [firstBox.box];
+
+    // The farthest edge reached by the current box chain.
+        let chainEnd = firstBox.farDistance;
+
+    // Follow boxes that touch or overlap the current chain.
+        for (const candidate of candidates) {
+            if (candidate.box === firstBox.box) continue;
+
+            if (candidate.nearDistance > chainEnd) break;
+
+            crossedBoxes.push(candidate.box);
+
+            chainEnd = Math.max(
+                chainEnd,
+                candidate.farDistance
+            );
+        }
+        return {
+            boxes: crossedBoxes,
+            distance: chainEnd + 2 * halfAlong
+        };
+    }
+
 
     obtain_box_content(p: Player, box: Box) {
         if (box.content === 'empty') return;

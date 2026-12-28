@@ -5,6 +5,7 @@ import {drawPaper} from "./paper.js";
 import {drawScissors} from "./scissor.js";
 import type {Player,Box,Elem,Direction,GameState} from "../backend/game.ts";
 const SERVER_URL=(import.meta as ImportMeta&{env:{VITE_SERVER_URL?:string}}).env.VITE_SERVER_URL||`${window.location.protocol}//${window.location.hostname}:3000`;
+const ATTACK_DURATION={rock:400,paper:320,scissors:240};
 type Selection={
     element:Elem;
     controls:"wasd"|"arrows";
@@ -16,6 +17,20 @@ type NetState={
     players:NetPlayer[];
     boxes:NetBox[];
     winner:{id:string}|null;
+};
+type AttackEvent={
+    id:string;
+    element:Elem;
+    x:number;
+    y:number;
+    dir:Direction;
+    hit:boolean;
+};
+type AttackEffect=AttackEvent&{
+    graphics:Phaser.GameObjects.Graphics;
+    elapsed:number;
+    duration:number;
+    impactPlayed:boolean;
 };
 type Keys={
     up:Phaser.Input.Keyboard.Key;
@@ -49,6 +64,7 @@ class ArenaScene extends Phaser.Scene{
     onGameReady?:()=>void;
     onGameError?:(error:unknown)=>void;
     visualPlayers:VisualPlayer[]=[];
+    attackEffects:AttackEffect[]=[];
     boxVisuals=new Map<number,Phaser.GameObjects.Container>();
     statusText!:Phaser.GameObjects.Text;
     hasJoined=false;
@@ -93,6 +109,9 @@ class ArenaScene extends Phaser.Scene{
         });
         this.socket.on("gameState",(state:NetState)=>{
             this.logic=state;
+        });
+        this.socket.on("attackAnimation",(data:AttackEvent)=>{
+            this.startAttack(data);
         });
         this.socket.on("joinError",message=>{
             this.onGameError?.(new Error(message));
@@ -218,8 +237,252 @@ class ArenaScene extends Phaser.Scene{
             this.socket.emit("dash",visual.facing);
         }
     }
+    startAttack(data:AttackEvent){
+        const graphics=this.add.graphics();
+        graphics.setPosition(data.x,data.y);
+        graphics.setDepth(8);
+        const angles={
+            "+x":0,
+            "+y":Math.PI/2,
+            "-x":Math.PI,
+            "-y":-Math.PI/2
+        };
+        graphics.setRotation(angles[data.dir]);
+        this.attackEffects.push({
+            ...data,
+            graphics,
+            elapsed:0,
+            duration:ATTACK_DURATION[data.element],
+            impactPlayed:false
+        });
+    }
+    drawRockAttack(attack:AttackEffect,t:number){
+        const g=attack.graphics;
+        const offset=attack.dir==="+x"||attack.dir==="-x"?35:25;
+        let extension=0;
+        if(t<0.15){
+            extension=-12*(t/0.15);
+        }else if(t<0.35){
+            extension=-12+82*Phaser.Math.Easing.Cubic.Out((t-0.15)/0.2);
+        }else if(t<0.5){
+            extension=70;
+        }else{
+            extension=70*(1-Phaser.Math.Easing.Quad.In((t-0.5)/0.5));
+        }
+        const reach=offset+extension;
+        const fist=[
+            {x:reach-17,y:-15},
+            {x:reach-8,y:-23},
+            {x:reach+11,y:-24},
+            {x:reach+23,y:-13},
+            {x:reach+25,y:9},
+            {x:reach+13,y:23},
+            {x:reach-9,y:21},
+            {x:reach-20,y:8}
+        ];
+        g.lineStyle(27,0x353c46);
+        g.lineBetween(offset-15,0,reach-9,0);
+        g.lineStyle(19,0x747e8c);
+        g.lineBetween(offset-15,0,reach-9,0);
+        g.lineStyle(5,0x9da7b4);
+        g.lineBetween(offset-12,-6,reach-9,-6);
+        g.fillStyle(0x8b95a3);
+        g.fillPoints(fist,true);
+        g.lineStyle(4,0x353c46);
+        g.strokePoints(fist,true);
+        g.fillStyle(0xc3cbd4);
+        g.fillPoints([
+            {x:reach-17,y:-15},
+            {x:reach-8,y:-23},
+            {x:reach+11,y:-24},
+            {x:reach+23,y:-13},
+            {x:reach+2,y:-10}
+        ],true);
+        g.fillStyle(0x59636f);
+        g.fillPoints([
+            {x:reach+2,y:-10},
+            {x:reach+23,y:-13},
+            {x:reach+25,y:9},
+            {x:reach+13,y:23},
+            {x:reach+5,y:9}
+        ],true);
+        g.lineStyle(3,0x4d5662);
+        g.lineBetween(reach-7,-17,reach-3,-5);
+        g.lineBetween(reach+5,-18,reach+9,-7);
+        g.lineBetween(reach+14,-12,reach+17,1);
+        if(t>0.15&&t<0.5){
+            const speedAlpha=1-Math.abs(t-0.33)*3;
+            g.lineStyle(4,0xdce3eb,speedAlpha);
+            g.lineBetween(offset-30,-20,reach-25,-20);
+            g.lineBetween(offset-40,0,reach-30,0);
+            g.lineBetween(offset-25,20,reach-25,20);
+        }
+        if(t>=0.35){
+            const impact=(t-0.35)/0.65;
+            const fade=1-impact;
+            const power=attack.hit?1:0.65;
+            const cx=offset+94;
+            const radius=10+impact*65*power;
+            g.lineStyle(5*fade+1,0xffcf70,fade*power);
+            g.strokeCircle(cx,0,radius);
+            g.lineStyle(2,0xfff1cc,fade*power);
+            g.strokeCircle(cx,0,radius+10);
+            for(let i=0;i<10;i++){
+                const angle=i*Math.PI/5;
+                const inner=12+impact*35;
+                const outer=inner+(12+impact*15)*power;
+                g.lineStyle(3,0xffc45b,fade*power);
+                g.lineBetween(cx+Math.cos(angle)*inner,Math.sin(angle)*inner,cx+Math.cos(angle)*outer,Math.sin(angle)*outer);
+                const px=cx+Math.cos(angle)*(18+impact*60);
+                const py=Math.sin(angle)*(18+impact*60);
+                const size=4*fade+1;
+                g.fillStyle(i%2===0?0xb6a38a:0xffdb91,fade*power);
+                g.fillTriangle(px,py-size,px-size,py+size,px+size,py+size);
+            }
+            if(impact<0.22){
+                g.fillStyle(0xffe9bd,(1-impact/0.22)*power);
+                g.fillCircle(cx,0,18*(1-impact/0.22));
+            }
+            if(!attack.impactPlayed){
+                attack.impactPlayed=true;
+                if(attack.hit){
+                    this.cameras.main.shake(120,0.005);
+                }
+            }
+        }
+    }
+    drawPaperAttack(attack:AttackEffect,t:number){
+        const g=attack.graphics;
+        const offset=attack.dir==="+x"||attack.dir==="-x"?35:25;
+        const radius=offset+60;
+        const angle=-1.1+t*2.2;
+        const alpha=Math.sin(Math.PI*t);
+        g.lineStyle(23,0x75bddf,alpha*0.35);
+        g.beginPath();
+        g.arc(0,0,radius,angle-0.8,angle+0.8);
+        g.strokePath();
+        g.lineStyle(12,0xbceaff,alpha*0.75);
+        g.beginPath();
+        g.arc(0,0,radius,angle-0.7,angle+0.7);
+        g.strokePath();
+        g.lineStyle(4,0xffffff,alpha);
+        g.beginPath();
+        g.arc(0,0,radius+4,angle-0.65,angle+0.65);
+        g.strokePath();
+        g.lineStyle(2,0xa6d9f0,alpha*0.7);
+        g.beginPath();
+        g.arc(0,0,radius+19,angle-0.45,angle+0.45);
+        g.strokePath();
+        for(let i=0;i<5;i++){
+            const a=angle-0.6+i*0.3;
+            const r=radius+12+t*14;
+            g.fillStyle(0xe7f7ff,alpha*0.75);
+            g.fillCircle(Math.cos(a)*r,Math.sin(a)*r,2.5);
+        }
+    }
+    drawRazorSlash(g:Phaser.GameObjects.Graphics,x:number,y:number,angle:number,length:number,width:number,alpha:number){
+        const c=Math.cos(angle);
+        const s=Math.sin(angle);
+        const point=(px:number,py:number)=>({
+            x:x+px*c-py*s,
+            y:y+px*s+py*c
+        });
+        g.fillStyle(0x69cfee,alpha*0.25);
+        g.fillPoints([
+            point(-length*0.2,0),
+            point(length*0.25,-width*1.5),
+            point(length,0),
+            point(length*0.25,width*1.5)
+        ],true);
+        g.fillStyle(0x9ee7ff,alpha*0.85);
+        g.fillPoints([
+            point(0,0),
+            point(length*0.24,-width*0.65),
+            point(length,0),
+            point(length*0.24,width*0.65)
+        ],true);
+        g.fillStyle(0xf6fdff,alpha);
+        g.fillPoints([
+            point(length*0.08,0),
+            point(length*0.27,-width*0.18),
+            point(length,0),
+            point(length*0.45,width*0.14)
+        ],true);
+        g.lineStyle(1,0xffffff,alpha*0.85);
+        const a=point(length*0.15,0);
+        const b=point(length,0);
+        g.lineBetween(a.x,a.y,b.x,b.y);
+    }
+    drawScissorsAttack(attack:AttackEffect,t:number){
+        const g=attack.graphics;
+        const offset=attack.dir==="+x"||attack.dir==="-x"?35:25;
+        const first=Math.min(1,Math.max(0,t/0.42));
+        const second=Math.min(1,Math.max(0,(t-0.12)/0.42));
+        const alpha=1-t;
+        const travel1=Phaser.Math.Easing.Cubic.Out(first);
+        const travel2=Phaser.Math.Easing.Cubic.Out(second);
+        this.drawRazorSlash(g,offset-12+travel1*20,-42+travel1*12,0.67,75+travel1*35,10,alpha);
+        if(t>=0.12){
+            this.drawRazorSlash(g,offset-12+travel2*20,42-travel2*12,-0.67,75+travel2*35,10,alpha);
+        }
+        if(t>0.2){
+            const flash=Math.max(0,1-(t-0.2)/0.3);
+            const cx=offset+67;
+            g.fillStyle(0xffffff,flash);
+            g.fillPoints([
+                {x:cx-24,y:0},
+                {x:cx-5,y:-4},
+                {x:cx,y:-24},
+                {x:cx+5,y:-4},
+                {x:cx+24,y:0},
+                {x:cx+5,y:4},
+                {x:cx,y:24},
+                {x:cx-5,y:4}
+            ],true);
+            for(let i=0;i<8;i++){
+                const a=i*Math.PI/4+0.2;
+                const distance=12+t*45;
+                const px=cx+Math.cos(a)*distance;
+                const py=Math.sin(a)*distance;
+                g.lineStyle(2,0xe1faff,alpha);
+                g.lineBetween(px,py,px+Math.cos(a)*12,py+Math.sin(a)*12);
+            }
+        }
+        if(t>0.35&&attack.hit){
+            const fade=1-(t-0.35)/0.65;
+            g.lineStyle(3,0xffffff,fade);
+            g.lineBetween(offset+20,-35,offset+94,35);
+            g.lineBetween(offset+20,35,offset+94,-35);
+            g.lineStyle(1,0x77dfff,fade);
+            g.lineBetween(offset+22,-40,offset+100,35);
+            g.lineBetween(offset+22,40,offset+100,-35);
+        }
+    }
+    updateAttacks(delta:number){
+        for(const attack of this.attackEffects){
+            attack.elapsed+=delta;
+            const t=Math.min(attack.elapsed/attack.duration,1);
+            const g=attack.graphics;
+            g.clear();
+            if(t>=1){
+                g.destroy();
+                continue;
+            }
+            if(attack.element==="rock"){
+                g.setAlpha(t>0.8?(1-t)/0.2:1);
+                this.drawRockAttack(attack,t);
+            }else if(attack.element==="paper"){
+                this.drawPaperAttack(attack,t);
+            }else{
+                this.drawScissorsAttack(attack,t);
+            }
+        }
+        this.attackEffects=this.attackEffects.filter(a=>a.elapsed<a.duration);
+    }
     animatePlayer(visual:VisualPlayer,moving:boolean,delta:number){
         const character=visual.graphics;
+        character.setScale(visual.scaleX,visual.scaleY);
+        character.setAngle(visual.angle);
         if(moving){
             visual.runTime+=delta;
         }else{
@@ -234,6 +497,27 @@ class ArenaScene extends Phaser.Scene{
         }else{
             character.setScale(visual.scaleX,visual.scaleY*(1+wave*0.04));
             character.setAngle(visual.angle+wave*10);
+        }
+        const attack=this.attackEffects.find(a=>a.id===visual.id&&a.element===visual.element);
+        if(!attack)return;
+        const t=Math.min(attack.elapsed/attack.duration,1);
+        const force=Math.sin(t*Math.PI);
+        const horizontal=attack.dir==="+x"||attack.dir==="-x";
+        const side=attack.dir==="-x"||attack.dir==="-y"?-1:1;
+        if(attack.element==="rock"){
+            const thrust=Math.exp(-Math.pow((t-0.35)*6,2));
+            const recoil=Math.exp(-Math.pow((t-0.62)*9,2));
+            const stretch=1+thrust*0.24-recoil*0.08;
+            const squash=1-thrust*0.17+recoil*0.08;
+            character.setScale(visual.scaleX*(horizontal?stretch:squash),visual.scaleY*(horizontal?squash:stretch));
+            character.setAngle(visual.angle+side*thrust*8);
+        }else if(attack.element==="paper"){
+            character.setAngle(visual.angle+force*30*side);
+            character.setScale(visual.scaleX*(1+force*0.15),visual.scaleY*(1-force*0.08));
+        }else{
+            const snap=Math.sin(Math.PI*Math.min(t/0.65,1));
+            character.setAngle(visual.angle+side*snap*18);
+            character.setScale(visual.scaleX*(1+snap*0.14),visual.scaleY*(1-snap*0.12));
         }
     }
     syncPlayers(delta:number){
@@ -355,6 +639,7 @@ class ArenaScene extends Phaser.Scene{
     }
     update(time:number,delta:number){
         const safeDelta=Math.min(delta,50);
+        this.updateAttacks(safeDelta);
         if(this.hasJoined){
             this.syncPlayers(safeDelta);
             this.syncBoxes();
@@ -383,9 +668,7 @@ export function startGame(chosenPlayers:Selection[]):Promise<Phaser.Game>{
             height:window.innerHeight,
             backgroundColor:"#121923",
             parent:"game-container",
-            scale:{
-                mode:Phaser.Scale.RESIZE
-            },
+            scale:{mode:Phaser.Scale.RESIZE},
             scene:[scene]
         };
         game=new Phaser.Game(config);

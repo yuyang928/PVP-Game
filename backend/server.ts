@@ -98,7 +98,7 @@ function startMatch(){
     game.addPlayer(slots[0].id,slots[0].element,300,1500);
     game.addPlayer(slots[1].id,slots[1].element,700,1500);
     spawnRandomBoxes(25);
-    bot = new Bot("bot-1", 0, 0, "scissors");
+    bot = new Bot("bot-1", 35, 35, "scissors");
     game.players.push(bot);
     game.start_game();
     broadcastLobby();

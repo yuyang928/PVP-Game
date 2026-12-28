@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,38 +7,159 @@
 <title>Rock Paper Scissors</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#121923;color:white;font-family:Arial,sans-serif;overflow:hidden}
-#game-container{position:fixed;inset:0}
-#lobby{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#121923;padding:20px;overflow:auto}
+html,body{
+    margin:0;
+    width:100%;
+    height:100%;
+    background:#121923;
+    color:white;
+    font-family:Arial,sans-serif;
+    overflow:hidden;
+}
+#game-container{
+    position:fixed;
+    inset:0;
+    width:100vw;
+    height:100vh;
+}
+#game-container canvas{display:block}
+#lobby{
+    position:fixed;
+    inset:0;
+    z-index:10;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    background:#121923;
+    padding:20px;
+    overflow:auto;
+}
 #lobby[hidden]{display:none}
-h1{font-size:clamp(26px,5vw,48px);margin:0 0 8px;text-align:center;letter-spacing:3px}
-.subtitle{color:#8992a0;margin-bottom:30px;letter-spacing:3px;text-align:center}
-.players{display:flex;gap:25px;width:100%;max-width:850px}
-.player{flex:1;min-width:0;background:#202b3a;border:3px solid #354659;border-radius:16px;padding:25px;text-align:center}
+h1{
+    font-size:clamp(26px,5vw,48px);
+    margin:0 0 8px;
+    text-align:center;
+    letter-spacing:3px;
+}
+.subtitle{
+    color:#8992a0;
+    margin-bottom:30px;
+    letter-spacing:3px;
+    text-align:center;
+}
+.players{
+    display:flex;
+    gap:25px;
+    width:100%;
+    max-width:1100px;
+}
+.player{
+    flex:1;
+    min-width:0;
+    background:#202b3a;
+    border:3px solid #354659;
+    border-radius:16px;
+    padding:25px;
+    text-align:center;
+}
 .player.mine{border-color:#83b9ff}
 .player.ready{border-color:#69c894}
-.player h2{font-size:20px;margin:0 0 15px}
-.identity{color:#aab6c5;font-size:14px}
-.character-icon{font-size:clamp(55px,10vw,110px);height:150px;display:flex;align-items:center;justify-content:center}
-.selection{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:25px}
-.character-name{font-size:clamp(14px,2vw,20px);font-weight:bold}
-button{background:#354659;color:white;border:2px solid #52657d;border-radius:8px;padding:12px;cursor:pointer;font-size:15px;font-weight:bold}
+.player h2{
+    font-size:20px;
+    margin:0 0 15px;
+}
+.identity{
+    color:#aab6c5;
+    font-size:14px;
+}
+.character-icon{
+    width:100%;
+    height:200px;
+    position:relative;
+    overflow:hidden;
+}
+.character-icon canvas{
+    display:block;
+    pointer-events:none;
+}
+.selection{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin-bottom:25px;
+}
+.character-name{
+    font-size:clamp(14px,2vw,20px);
+    font-weight:bold;
+}
+button{
+    background:#354659;
+    color:white;
+    border:2px solid #52657d;
+    border-radius:8px;
+    padding:12px;
+    cursor:pointer;
+    font-size:15px;
+    font-weight:bold;
+}
 button:hover:not(:disabled){background:#52657d}
-button:disabled{opacity:.4;cursor:not-allowed}
-.controls{display:flex;gap:10px;justify-content:center;margin:10px 0 20px}
-.control.active{background:#4779b5;border-color:#94c4ff}
-.ready-button{width:100%;background:#357b55;border-color:#69c894;padding:15px}
+button:disabled{
+    opacity:.4;
+    cursor:not-allowed;
+}
+.controls{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    margin:10px 0 20px;
+}
+.control.active{
+    background:#4779b5;
+    border-color:#94c4ff;
+}
+.ready-button{
+    width:100%;
+    background:#357b55;
+    border-color:#69c894;
+    padding:15px;
+}
 .ready-button:disabled{opacity:.6}
-.player-status{color:#aab6c5;min-height:20px;margin:15px 0 0;font-size:14px}
-#status{margin-top:25px;background:#202b3a;padding:18px;border-radius:10px;width:100%;max-width:850px;text-align:center;font-size:17px}
-#connection{font-size:13px;color:#8992a0;margin-top:15px}
+.player-status{
+    color:#aab6c5;
+    min-height:20px;
+    margin:15px 0 0;
+    font-size:14px;
+}
+#status{
+    margin-top:25px;
+    background:#202b3a;
+    padding:18px;
+    border-radius:10px;
+    width:100%;
+    max-width:1100px;
+    text-align:center;
+    font-size:17px;
+}
+#connection{
+    font-size:13px;
+    color:#8992a0;
+    margin-top:15px;
+}
 @media(max-width:650px){
     .players{gap:10px}
     .player{padding:12px}
-    .character-icon{height:100px}
+    .character-icon{height:140px}
     .controls{flex-direction:column}
     button{padding:8px}
     .player h2{font-size:16px}
+}
+@media(max-height:750px){
+    #lobby{justify-content:flex-start}
+    .subtitle{margin-bottom:15px}
+    .character-icon{height:140px}
+    .player{padding:15px}
 }
 </style>
 </head>
@@ -50,7 +172,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
         <div class="player" id="player0">
             <h2>PLAYER 1</h2>
             <div class="identity">Waiting for player</div>
-            <div class="character-icon">?</div>
+            <div class="character-icon"></div>
             <div class="selection">
                 <button class="previous">❮</button>
                 <div class="character-name">Empty slot</div>
@@ -67,7 +189,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
         <div class="player" id="player1">
             <h2>PLAYER 2</h2>
             <div class="identity">Waiting for player</div>
-            <div class="character-icon">?</div>
+            <div class="character-icon"></div>
             <div class="selection">
                 <button class="previous">❮</button>
                 <div class="character-name">Empty slot</div>
@@ -86,11 +208,15 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div id="connection">Connecting...</div>
 </div>
 <script type="module">
+import Phaser from "phaser";
 import {lobbySocket as socket,startGame} from "./frontend.ts";
+import {drawRock,drawRockFrame} from "./rock.js";
+import {drawPaper} from "./paper.js";
+import {drawScissors} from "./scissor.js";
 const characters={
-    rock:{name:"Rock-and-Rolled",icon:"🪨"},
-    paper:{name:"Paper-the-Reaper",icon:"📄"},
-    scissors:{name:"Scissor-Says",icon:"✂️"}
+    rock:{name:"Rock-and-Rolled"},
+    paper:{name:"Paper-the-Reaper"},
+    scissors:{name:"Scissor-Says"}
 };
 const lobby=document.getElementById("lobby");
 const status=document.getElementById("status");
@@ -104,15 +230,104 @@ let lobbyState={
     state:"lobby"
 };
 let launching=false;
+let lobbyError="";
+const previews=cards.map(card=>{
+    const parent=card.querySelector(".character-icon");
+    const preview={
+        scene:null,
+        character:null,
+        current:undefined,
+        wanted:null,
+        game:null,
+        runTime:0,
+        scaleX:1,
+        scaleY:1,
+        angle:0,
+        destroyed:false
+    };
+    preview.game=new Phaser.Game({
+        type:Phaser.CANVAS,
+        width:240,
+        height:180,
+        transparent:true,
+        parent,
+        audio:{noAudio:true},
+        input:{
+            keyboard:false,
+            mouse:false,
+            touch:false
+        },
+        scale:{
+            mode:Phaser.Scale.FIT,
+            autoCenter:Phaser.Scale.CENTER_BOTH
+        },
+        scene:{
+            create(){
+                preview.scene=this;
+                this.cameras.main.setZoom(0.85);
+                this.cameras.main.centerOn(120,90);
+                drawPreview(preview);
+            },
+            update(time,delta){
+                animatePreview(preview,delta);
+            }
+        }
+    });
+    return preview;
+});
+function drawPreview(preview){
+    if(preview.destroyed||!preview.scene||preview.current===preview.wanted)return;
+    if(preview.character){
+        preview.character.destroy();
+        preview.character=null;
+    }
+    const scene=preview.scene;
+    const element=preview.wanted;
+    if(element==="rock"){
+        preview.character=drawRock(scene,120,90);
+    }else if(element==="paper"){
+        preview.character=drawPaper(scene,120,90);
+    }else if(element==="scissors"){
+        preview.character=drawScissors(scene,120,90);
+    }else{
+        preview.character=scene.add.text(120,90,"?",{
+            fontSize:"72px",
+            color:"#8992a0",
+            fontStyle:"bold"
+        }).setOrigin(0.5);
+    }
+    preview.character.setPosition(120,90);
+    preview.current=element;
+    preview.runTime=0;
+    preview.scaleX=preview.character.scaleX;
+    preview.scaleY=preview.character.scaleY;
+    preview.angle=preview.character.angle;
+}
+function animatePreview(preview,delta){
+    if(preview.destroyed||!preview.character||!preview.current)return;
+    preview.runTime+=Math.min(delta,50);
+    const wave=Math.sin(preview.runTime*0.004);
+    const character=preview.character;
+    if(preview.current==="rock"){
+        drawRockFrame(character,wave*4);
+    }else if(preview.current==="paper"){
+        character.setScale(preview.scaleX*(1+wave*0.025),preview.scaleY*(1-wave*0.025));
+        character.setAngle(preview.angle+wave*3);
+    }else if(preview.current==="scissors"){
+        character.setScale(preview.scaleX,preview.scaleY*(1+wave*0.025));
+        character.setAngle(preview.angle+wave*4);
+    }
+}
 function render(){
     cards.forEach((card,index)=>{
         const player=lobbyState.slots[index];
         const mine=!!player&&player.id===socket.id;
-        const editable=mine&&!player.ready&&!launching&&lobbyState.state==="lobby";
+        const editable=socket.connected&&mine&&!player.ready&&!launching&&lobbyState.state==="lobby"&&!lobbyError;
         card.classList.toggle("mine",mine);
         card.classList.toggle("ready",!!player?.ready);
         card.querySelector(".identity").textContent=player?(mine?"YOU":"OPPONENT"):"Waiting for player";
-        card.querySelector(".character-icon").textContent=player?characters[player.element].icon:"?";
+        previews[index].wanted=player?.element??null;
+        drawPreview(previews[index]);
         card.querySelector(".character-name").textContent=player?characters[player.element].name:"Empty slot";
         card.querySelector(".previous").disabled=!editable;
         card.querySelector(".next").disabled=!editable;
@@ -121,11 +336,13 @@ function render(){
             button.classList.toggle("active",button.dataset.controls===player?.controls);
         });
         const readyButton=card.querySelector(".ready-button");
-        readyButton.disabled=!mine||launching||lobbyState.state!=="lobby";
+        readyButton.disabled=!socket.connected||!mine||launching||lobbyState.state!=="lobby"||!!lobbyError;
         readyButton.textContent=player?.ready?(mine?"CANCEL READY":"READY"):mine?"READY":"NOT READY";
         card.querySelector(".player-status").textContent=!player?"Disconnected":player.ready?"Ready to play":"Choosing character...";
     });
-    if(launching||lobbyState.state==="on"){
+    if(lobbyError){
+        status.textContent=lobbyError;
+    }else if(launching||lobbyState.state==="on"){
         status.textContent="Starting game...";
     }else if(!socket.connected){
         status.textContent="Connecting to server...";
@@ -138,25 +355,51 @@ function render(){
         status.textContent="Waiting for Player "+waiting.join(" and Player ")+" to be ready...";
     }
 }
+function canEdit(index){
+    const player=lobbyState.slots[index];
+    return socket.connected&&player?.id===socket.id&&!player.ready&&!launching&&lobbyState.state==="lobby"&&!lobbyError;
+}
 cards.forEach((card,index)=>{
     card.querySelector(".previous").addEventListener("click",()=>{
-        socket.emit("cycleCharacter",-1);
+        if(canEdit(index))socket.emit("cycleCharacter",-1);
     });
     card.querySelector(".next").addEventListener("click",()=>{
-        socket.emit("cycleCharacter",1);
+        if(canEdit(index))socket.emit("cycleCharacter",1);
     });
     card.querySelectorAll(".control").forEach(button=>{
         button.addEventListener("click",()=>{
-            socket.emit("setControls",button.dataset.controls);
+            if(canEdit(index))socket.emit("setControls",button.dataset.controls);
         });
     });
     card.querySelector(".ready-button").addEventListener("click",()=>{
         const player=lobbyState.slots[index];
-        if(!player||player.id!==socket.id)return;
+        if(!socket.connected||!player||player.id!==socket.id||launching||lobbyError)return;
+        if(lobbyState.state!=="lobby")return;
         socket.emit("ready",!player.ready);
     });
 });
+window.addEventListener("keydown",event=>{
+    if(launching||!socket.connected||lobbyState.state!=="lobby"||lobbyError)return;
+    if(event.repeat)return;
+    if(event.target instanceof HTMLButtonElement)return;
+    const index=lobbyState.slots.findIndex(p=>p?.id===socket.id);
+    if(index===-1)return;
+    const player=lobbyState.slots[index];
+    if(event.key==="Enter"){
+        event.preventDefault();
+        socket.emit("ready",!player.ready);
+    }else if(canEdit(index)){
+        if(event.key==="ArrowLeft"){
+            event.preventDefault();
+            socket.emit("cycleCharacter",-1);
+        }else if(event.key==="ArrowRight"){
+            event.preventDefault();
+            socket.emit("cycleCharacter",1);
+        }
+    }
+});
 socket.on("connect",()=>{
+    lobbyError="";
     connection.textContent="Connected to server";
     render();
 });
@@ -165,20 +408,20 @@ socket.on("lobbyState",state=>{
     render();
 });
 socket.on("lobbyError",message=>{
-    status.textContent=message;
+    lobbyError=message;
     connection.textContent="Unable to join";
+    render();
 });
 socket.on("connect_error",error=>{
-    status.textContent="Connection failed: "+error.message;
+    lobbyError="Connection failed: "+error.message;
     connection.textContent="Disconnected";
+    render();
 });
 socket.on("disconnect",()=>{
     if(!launching){
+        lobbyError="Disconnected from server. Reload to reconnect.";
         connection.textContent="Disconnected";
-        status.textContent="Disconnected from server. Reload to reconnect.";
-        cards.forEach(card=>{
-            card.querySelectorAll("button").forEach(button=>button.disabled=true);
-        });
+        render();
     }
 });
 socket.on("matchStart",async match=>{
@@ -192,10 +435,17 @@ socket.on("matchStart",async match=>{
             element:player.element,
             controls:player.controls
         },match);
+        for(const preview of previews){
+            preview.destroyed=true;
+            preview.game.destroy(true);
+            preview.scene=null;
+            preview.character=null;
+        }
         lobby.hidden=true;
     }catch(error){
-        status.textContent="Game failed to load: "+error.message;
         launching=false;
+        lobbyError="Game failed to load: "+error.message+". Reload to reconnect.";
+        render();
     }
 });
 render();
